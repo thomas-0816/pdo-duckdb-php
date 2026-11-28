@@ -77,10 +77,13 @@ RUN <<EOF
     make install
 EOF
 
-# - Swoole's library loader (_eval in php_swoole_library.h) assigns the
+# Upstream thread-bootstrap races, unrelated to pdo-duckdb, that abort TSan
+# before any test code runs. Suppress only these two paths so real races are
+# still reported (halt_on_error=1 stays in TSAN_OPTIONS).
+# - Swoole's library loader (_eval in php_swoole_library.h) swaps the
 #   process-global zend_compile_string hook on every thread's request startup.
 # - Swoole registers stdio file handles per Swoole\Thread, reaching PHP's php://
-#   stream wrapper whose static cli_out flag is likewise written by every thread.
+#   stream wrapper whose static cli_out/cli_err counters every thread bumps.
 RUN printf '%s\n' 'race:*php_swoole_load_library*' 'race:*php_stream_url_wrap_php*' > /tsan.supp
 
 WORKDIR /pdo-duckdb-php
