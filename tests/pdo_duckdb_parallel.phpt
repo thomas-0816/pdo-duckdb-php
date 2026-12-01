@@ -26,7 +26,7 @@ echo floor(microtime(true) - $start), PHP_EOL;
 $start = microtime(true);
 $futures = [];
 for ($i = 0; $i < 8; $i++) {
-    $futures[] = new parallel\Runtime()->run(function() use ($i) {
+    $futures[] = (new parallel\Runtime())->run(function() use ($i) {
         $db = new PDO('duckdb::memory:');
         $db->exec('select sleep_ms(1000)');
         return $i;
@@ -43,7 +43,7 @@ $db->exec("CREATE TABLE t (i INTEGER, v VARCHAR)");
 
 $futures = [];
 for ($i = 0; $i < 8; $i++) {
-    $futures[] = new parallel\Runtime()->run(function() use ($i) {
+    $futures[] = (new parallel\Runtime())->run(function() use ($i) {
         $db = new PDO('duckdb::memory:label');
         $statement = $db->prepare("INSERT INTO t VALUES (?, ?)");
         $statement->execute([$i, 'hello']);
