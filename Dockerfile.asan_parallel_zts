@@ -27,6 +27,14 @@ RUN <<EOF
     ln -sf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
 EOF
 
+# zend_strtod keeps its Bigint allocations in a thread-local free-list
+# (EG(strtod_state)). Each parallel\Runtime thread exits without freeing it,
+# so LeakSanitizer reports those per-thread caches as leaks at process exit.
+# Suppress only Balloc (zend_strtod.c) so real pdo-duckdb leaks are still
+# reported (detect_leaks=1 stays in ASAN_OPTIONS). Create this before any php
+# process runs, since LSAN_OPTIONS references it.
+RUN printf '%s\n' 'leak:Balloc' > /lsan.supp
+
 RUN <<EOF
     set -euxo pipefail
     git clone --depth=1 --branch=PHP-8.5 https://github.com/php/php-src.git /tmp/php-src
@@ -64,13 +72,6 @@ RUN <<EOF
 EOF
 
 COPY ./ ./pdo-duckdb-php
-
-# zend_strtod keeps its Bigint allocations in a thread-local free-list
-# (ZEND_TLS). Each parallel\Runtime thread exits without freeing it, so
-# LeakSanitizer reports those per-thread caches as leaks at process exit.
-# Suppress only Balloc (zend_strtod.c) so real pdo-duckdb leaks are still
-# reported (detect_leaks=1 stays in ASAN_OPTIONS).
-RUN printf '%s\n' 'leak:Balloc' > /lsan.supp
 
 RUN <<EOF
     set -euxo pipefail
