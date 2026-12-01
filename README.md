@@ -839,12 +839,12 @@ php test_parallel.php
 
 ```php
 $futures = [
-    new parallel\Runtime()->run(function() {
+    parallel\run(function() {
         $db = new PDO('duckdb::memory:');
         $db->exec('select sleep_ms(1000)');
         return null;
     }),
-    new parallel\Runtime()->run(function() {
+    parallel\run(function() {
         $db = new PDO('duckdb::memory:');
         $db->exec('select sleep_ms(1000)');
         return null;

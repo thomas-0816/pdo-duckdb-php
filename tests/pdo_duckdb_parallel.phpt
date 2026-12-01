@@ -6,13 +6,14 @@ parallel
 --FILE--
 <?php
 
+$start = microtime(true);
 $futures = [
-    new parallel\Runtime()->run(function() {
+    parallel\run(function() {
         $db = new PDO('duckdb::memory:');
         $db->exec('select sleep_ms(1000)');
         return null;
     }),
-    new parallel\Runtime()->run(function() {
+    parallel\run(function() {
         $db = new PDO('duckdb::memory:');
         $db->exec('select sleep_ms(1000)');
         return null;
@@ -20,6 +21,7 @@ $futures = [
 ];
 var_dump($futures[0]->value());
 var_dump($futures[1]->value());
+echo floor(microtime(true) - $start), PHP_EOL;
 
 $start = microtime(true);
 $futures = [];
@@ -57,6 +59,7 @@ var_dump($db->query("select * from t order by i")->fetchAll(PDO::FETCH_COLUMN));
 --EXPECTF--
 NULL
 NULL
+1
 int(0)
 int(1)
 int(2)
