@@ -19,7 +19,7 @@ Supported operating systems: Ubuntu 22+, Debian 12+, Fedora 42+, openSUSE 16+, A
 
 Supported CPU architectures: x86_64/amd64 for Linux and Windows (AVX2-compatible), aarch64/arm64 for Linux and MacOS
 
-Supported SAPIs: php-cli, php-fpm, mod_php, FrankenPHP, TrueAsync, Swoole
+Supported SAPIs and async: php-cli, php-fpm, mod_php, FrankenPHP, TrueAsync, Swoole, parallel
 
 Support end: macOS 14 (August 2026), PHP 8.2 (January 2027), Ubuntu 22.04 (April 2027), Debian 12 (April 2027)
 
@@ -70,9 +70,9 @@ php -d extension=pdo_duckdb some_script.php
 ## Install and setup with 🧟 [FrankenPHP](https://frankenphp.dev/) (Debian/Ubuntu)
 
 ```bash
-sudo curl -s https://pkg.henderkes.com/api/packages/85/debian/repository.key -o /etc/apt/keyrings/static-php85.asc
-echo "deb [signed-by=/etc/apt/keyrings/static-php85.asc] https://pkg.henderkes.com/api/packages/85/debian php-zts main" | \
-    sudo tee -a /etc/apt/sources.list.d/static-php85.list
+sudo curl -s https://pkg.henderkes.com/api/packages/86/debian/repository.key -o /etc/apt/keyrings/static-php86.asc
+echo "deb [signed-by=/etc/apt/keyrings/static-php86.asc] https://pkg.henderkes.com/api/packages/86/debian php-zts main" | \
+    sudo tee -a /etc/apt/sources.list.d/static-php86.list
 sudo apt-get update
 sudo apt-get install php-zts-cli php-zts-pdo frankenphp pie-zts
 sudo pie-zts install thomas-0816/pdo-duckdb-php
@@ -84,7 +84,7 @@ frankenphp php-cli -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as
 ## Install and setup with Docker
 
 ```
-FROM php:8.5-cli
+FROM php:8.6-cli
 RUN <<EOF
     apt-get -y update && apt-get -y --no-install-recommends install unzip
     curl -fsSL -o /tmp/pie https://github.com/php/pie/releases/latest/download/pie.phar
@@ -791,7 +791,7 @@ make
 NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q" make test
 
 sudo make install
-sudo sh -c 'echo "extension=pdo_duckdb.so" > /etc/php/8.5/mods-available/pdo_duckdb.ini'
+sudo sh -c 'echo "extension=pdo_duckdb.so" > /etc/php/8.6/mods-available/pdo_duckdb.ini'
 sudo phpenmod pdo_duckdb
 
 php -m | grep duckdb
@@ -819,6 +819,20 @@ sudo sh -c 'echo "extension=pdo_duckdb.so" > /etc/php-zts/conf.d/pdo_duckdb.ini'
 
 php-zts -m | grep duckdb
 php-zts test.php
+```
+
+## Install with Parallel
+
+```bash
+sudo curl -s https://pkg.henderkes.com/api/packages/86/debian/repository.key -o /etc/apt/keyrings/static-php86.asc
+echo "deb [signed-by=/etc/apt/keyrings/static-php86.asc] https://pkg.henderkes.com/api/packages/86/debian php-zts main" | \
+    sudo tee -a /etc/apt/sources.list.d/static-php86.list
+sudo apt-get update
+sudo apt-get install php-zts-cli php-zts-pdo php-zts-parallel pie-zts
+sudo pie-zts install thomas-0816/pdo-duckdb-php
+# test
+php-zts -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch(PDO::FETCH_ASSOC));'
+php test_parallel.php
 ```
 
 ## Install with Swoole

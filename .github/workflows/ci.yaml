@@ -91,6 +91,14 @@ jobs:
           php -m
           php -m | grep swoole
           php -d extension=$(pwd)/modules/pdo_duckdb.so test_swoole.php
+      - name: Test extension with Parallel
+        if: matrix.php-version != '8.6' && matrix.thread-safety == 'zts'
+        run: |
+          sudo pie install -v pecl/parallel
+          TEST_EXTENSIONS="parallel" NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q" make test
+          php -m
+          php -m | grep parallel
+          php -d extension=$(pwd)/modules/pdo_duckdb.so test_parallel.php
 
   windows_84_85_86:
     name: Windows
@@ -227,6 +235,17 @@ jobs:
       - name: ASAN Swoole Tests zts
         run: docker build --pull --no-cache -f Dockerfile.asan_swoole_zts -t pdo_duckdb_asan_swoole_zts .
 
+  asan-parallel:
+    name: ASAN Parallel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ASAN Parallel Tests
+        run: docker build --pull --no-cache -f Dockerfile.asan_parallel_zts -t pdo_duckdb_asan_parallel_zts .
+
   tsan:
     name: TSAN
     runs-on: ubuntu-24.04
@@ -279,6 +298,7 @@ jobs:
           php -d extension=$(pwd)/modules/pdo_duckdb.so -m | grep duckdb
           NO_INTERACTION=1 REPORT_EXIT_STATUS=1 TEST_PHP_ARGS="--show-diff --show-clean -q -m -j$(nproc)" make test
           TEST_EXTENSIONS="sockets curl mysqlnd swoole" NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q -m -j$(nproc)" make test
+          TEST_EXTENSIONS="parallel" NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q -m -j$(nproc)" make test
 
   zizmor:
     name: zizmor
@@ -334,7 +354,7 @@ jobs:
           persist-credentials: false
       - name: Build container and extract code coverage
         run: |
-          docker build --progress=plain -f Dockerfile.coverage -t pdo_duckdb_coverage . 2>&1 | tee "$RUNNER_TEMP/clang-coverage.log"
+          docker build -f Dockerfile.coverage -t pdo_duckdb_coverage . 2>&1 | tee "$RUNNER_TEMP/clang-coverage.log"
           grep -oE 'Code Coverage: [0-9]+(\.[0-9]+)?%' "$RUNNER_TEMP/clang-coverage.log" >> "$GITHUB_STEP_SUMMARY"
 
   intree:
