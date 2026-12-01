@@ -262,6 +262,10 @@ jobs:
         run: |
           docker build --pull --no-cache -f Dockerfile.tsan_swoole -t pdo_duckdb_tsan_swoole .
           docker run --rm --security-opt seccomp=unconfined pdo_duckdb_tsan_swoole
+      - name: TSAN Tests Parallel
+        run: |
+          docker build --pull --no-cache -f Dockerfile.tsan_parallel -t pdo_duckdb_tsan_parallel .
+          docker run --rm --security-opt seccomp=unconfined pdo_duckdb_tsan_parallel
 
   valgrind:
     name: Valgrind

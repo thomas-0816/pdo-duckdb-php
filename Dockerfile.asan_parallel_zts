@@ -35,6 +35,13 @@ RUN <<EOF
     # clang's resource dir, not a default loader path. Without this, php-src
     # configure fails with "cannot run C compiled programs".
     export LD_LIBRARY_PATH=$(clang -print-resource-dir)/lib/linux
+    # PHP's compiler_globals_ctor() leaves CG(ascii_compatible_locale) and
+    # CG(variable_width_locale) uninitialized. Threads created by parallel
+    # do not run module startup, so those bools contain garbage (e.g. 22)
+    # and UBSan's bool check aborts in php_basename(), reached via tempnam()
+    # inside a worker. Disable the bool check for PHP core only; parallel
+    # and the pdo_duckdb extension keep it.
+    export CFLAGS="$CFLAGS -fno-sanitize=bool"
     ./buildconf --force
     ./configure --enable-debug --enable-zts --disable-all --enable-cli --enable-pdo --prefix=/tmp/php-asan
     make -j$(nproc)
