@@ -7,6 +7,7 @@ ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
 
 ENV ASAN_OPTIONS="exitcode=139:verify_asan_link_order=0:detect_odr_violation=0:detect_leaks=1"
+ENV LSAN_OPTIONS="suppressions=/lsan.supp"
 ENV UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
 ENV USE_ZEND_ALLOC="0"
 ENV USE_TRACKED_ALLOC="1"
@@ -63,6 +64,13 @@ RUN <<EOF
 EOF
 
 COPY ./ ./pdo-duckdb-php
+
+# zend_strtod keeps its Bigint allocations in a thread-local free-list
+# (ZEND_TLS). Each parallel\Runtime thread exits without freeing it, so
+# LeakSanitizer reports those per-thread caches as leaks at process exit.
+# Suppress only Balloc (zend_strtod.c) so real pdo-duckdb leaks are still
+# reported (detect_leaks=1 stays in ASAN_OPTIONS).
+RUN printf '%s\n' 'leak:Balloc' > /lsan.supp
 
 RUN <<EOF
     set -euxo pipefail

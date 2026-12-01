@@ -835,6 +835,26 @@ php-zts -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch
 php test_parallel.php
 ```
 
+## Parallel example
+
+```php
+$futures = [
+    new parallel\Runtime()->run(function() {
+        $db = new PDO('duckdb::memory:');
+        $db->exec('select sleep_ms(1000)');
+        return null;
+    }),
+    new parallel\Runtime()->run(function() {
+        $db = new PDO('duckdb::memory:');
+        $db->exec('select sleep_ms(1000)');
+        return null;
+    }),
+];
+var_dump($futures[0]->value());
+var_dump($futures[1]->value());
+# total 1s
+```
+
 ## Install with Swoole
 
 ```bash
