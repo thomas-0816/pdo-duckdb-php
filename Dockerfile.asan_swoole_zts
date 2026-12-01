@@ -1,4 +1,4 @@
-# docker build --progress=plain -f Dockerfile.asan_swoole_zts -t pdo_duckdb_asan_swoole_zts .
+# docker build -f Dockerfile.asan_swoole_zts -t pdo_duckdb_asan_swoole_zts .
 # docker run --rm -it pdo_duckdb_asan_swoole_zts
 
 FROM ubuntu:24.04
