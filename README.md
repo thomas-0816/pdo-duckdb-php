@@ -835,6 +835,8 @@ php-zts -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch
 php test_parallel.php
 ```
 
+Learn more about [Parallel](https://github.com/krakjoe/parallel).
+
 ## Parallel example
 
 ```php
@@ -868,6 +870,8 @@ sudo php /tmp/pie install thomas-0816/pdo-duckdb-php
 php -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch(PDO::FETCH_ASSOC));'
 php test_swoole.php
 ```
+
+Learn more about [Swoole](https://www.swoole.com).
 
 ## Swoole example
 
