@@ -1036,10 +1036,10 @@ docker run --rm -w /pdo-duckdb-php/ pdo_duckdb_coverage /bin/sh -c 'tar -cf - ./
 chromium coverage/coverage/index.html
 ```
 
-## Laravel, Symfony, Quack
+## Symfony, Laravel, Quack
 
-- [Laravel Eloquent driver for DuckDB](https://github.com/thomas-0816/laravel-duckdb)
 - [Doctrine DBAL for DuckDB](https://github.com/thomas-0816/doctrine-dbal-duckdb)
+- [Laravel Eloquent driver for DuckDB](https://github.com/thomas-0816/laravel-duckdb)
 - [(Pure) PHP client for DuckDB Quack Remote Protocol](https://github.com/thomas-0816/duckdb-quack-protocol-php)
 
 ## DuckDB Resources
