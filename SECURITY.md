@@ -38,5 +38,5 @@ A DuckDB SQL query can read and write local and remote files, open network conne
 Executing untrusted SQL is unsafe by design. Use data binding for untrusted input. Don't use data bindings for identifiers like table names, column names or file names.\
 Quack servers accept connections from the network. An authenticated client with a valid token is trusted with the full SQL capabilities of the server process.\
 Extensions execute native code in the host process. Only install and load extensions you trust.\
-Using the settings lock_configuration, allowed_directories, enable_external_access, allow_community_extensions is recommended.\
+Using the settings lock_configuration, allowed_directories, enable_external_access, allow_community_extensions is recommended.
 Setting resource limits with threads, memory_limit, max_execution_time, max_temp_directory_size is also recommended.
