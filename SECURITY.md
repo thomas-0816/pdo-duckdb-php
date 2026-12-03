@@ -31,10 +31,10 @@ affected version, PHP version, platform, and a minimal example.
 ## Security Model
 
 DuckDB is an embedded engine: it runs inside the host process, with the privileges of that process.\
-In pdo_duckdb, that process is PHP. Similar to SQLite, DuckDB has no concept of users or privileges inside the engine.\
+In pdo_duckdb, that process is PHP. Similar to SQLite, DuckDB has no concept of users or privileges inside the engine.
 The PHP application controls which SQL is executed and which database files are opened.\
 Databases and data files (Parquet, CSV, JSON, etc.) are assumed to come from a trusted writer.\
-A DuckDB SQL query can read and write local and remote files, open network connections, install and load extensions.\
+A DuckDB SQL query can read and write local and remote files, open network connections, install and load extensions.
 Executing untrusted SQL is unsafe by design. Use data binding for untrusted input. Don't use data bindings for identifiers like table names, column names or file names.\
 Quack servers accept connections from the network. An authenticated client with a valid token is trusted with the full SQL capabilities of the server process.\
 Extensions execute native code in the host process. Only install and load extensions you trust.\
