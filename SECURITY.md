@@ -8,7 +8,7 @@ This is a private project, so there is no bug bounty program.
 
 ## Security checks
 
-All CI workflows use minimal privileges and are audited by [zizmor](https://github.com/zizmorcore/zizmor).
+All CI workflows use minimal privileges and are audited by zizmor.
 All CI jobs use actions from trusted authors.\
 All code is tested using AddressSanitizer (ASAN), UndefinedBehaviorSanitizer (UBSAN), ThreadSanitizer (TSAN) and Valgrind.
 All release files are scanned with ClamAV for malware before publication.
@@ -19,8 +19,7 @@ The DuckDB static libraries are fetched from the official DuckDB GitHub releases
 
 Security issues and bugs are fixed for actively supported releases.
 Currently these are the 1.5.x and 2.0.x release lines.
-Each release line is supported until the end of its DuckDB support timeline. See the
-[DuckDB release calendar](https://duckdb.org/release_calendar) for details.
+Each release line is supported until the end of its DuckDB support timeline. See the DuckDB [release calendar](https://duckdb.org/release_calendar) for details.
 
 ## Reporting a Vulnerability
 
