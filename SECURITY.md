@@ -3,12 +3,12 @@
 Security issues are handled like any other issue:
 All opened issues are checked, verified, and fixed if necessary.\
 Security issues in this repository cover the code of pdo_duckdb, not the code of DuckDB itself.\
-For security issues regarding DuckDB extensions, please refer to the security policy of the corresponding extension.\
+For security issues regarding DuckDB extensions, please refer to the security policy of the corresponding extension.
 This is a private project, so there is no bug bounty program.
 
 ## Security checks
 
-All CI workflows use minimal privileges and are audited by [zizmor](https://github.com/zizmorcore/zizmor).\
+All CI workflows use minimal privileges and are audited by [zizmor](https://github.com/zizmorcore/zizmor).
 All CI jobs use actions from trusted authors.\
 All code is tested using AddressSanitizer (ASAN), UndefinedBehaviorSanitizer (UBSAN), ThreadSanitizer (TSAN) and Valgrind.\
 All release files are scanned with ClamAV for malware before publication.\
@@ -18,13 +18,13 @@ The DuckDB static libraries are fetched from the official DuckDB GitHub releases
 ## Supported Versions
 
 Security issues and bugs are fixed for actively supported releases.
-Currently these are the 1.5.x and 2.0.x release lines.\
+Currently these are the 1.5.x and 2.0.x release lines.
 Each release line is supported until the end of its DuckDB support timeline. See the
 [DuckDB release calendar](https://duckdb.org/release_calendar) for details.
 
 ## Reporting a Vulnerability
 
-Please open an issue ticket for this repository on GitHub.\
+Please open an issue ticket in this repository on GitHub.
 Please include enough information to reproduce and verify the issue, for example the
 affected version, PHP version, platform, and a minimal example.
 
