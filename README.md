@@ -2,7 +2,7 @@
 
 <img width="500" height="273" alt="logo" src="logo.jpg?3" />
 
-DuckDB is an embedded SQL database designed for high-performance analytics (OLAP).
+DuckDB is an embedded SQL database engine designed for high-performance analytics (OLAP).
 
 `pdo_duckdb` is a native DuckDB database driver for the PHP Data Objects (PDO) interface.\
 As a native PHP extension, it is implemented in C/C++ and does not require PHP FFI or preloading.\
