@@ -4,7 +4,7 @@ Security issues are handled like any other issue:
 All opened issues are checked, verified, and fixed if necessary.\
 Security issues in this repository cover the code of pdo_duckdb, not the code of DuckDB itself.\
 For security issues regarding DuckDB extensions, please refer to the security policy of the corresponding extension.
-This is a private project, so there is no bug bounty program.
+This is a personal non-commercial project, so there is no bug bounty program.
 
 ## Security checks
 
