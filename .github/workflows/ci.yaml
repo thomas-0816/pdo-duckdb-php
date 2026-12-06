@@ -140,7 +140,6 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: pie
-          extensions: swoole
         env:
           phpts: ${{ matrix.ts }}
           update: true
@@ -148,6 +147,7 @@ jobs:
         if: matrix.php-version != '8.6'
         shell: bash
         run: |
+          pie install -v swoole/swoole
           php -m | grep swoole
           cp ./build/*/x64/Release*/php_pdo_duckdb.dll ./
           php -dextension=$(pwd)/php_pdo_duckdb.dll -m | grep pdo_duckdb
@@ -195,13 +195,13 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: pie
-          extensions: swoole
         env:
           phpts: ${{ matrix.ts }}
           update: true
       - name: Test extension with Swoole
         shell: bash
         run: |
+          pie install -v swoole/swoole
           php -m | grep swoole
           cp ./build/*/x64/Release*/php_pdo_duckdb.dll ./
           php -dextension=$(pwd)/php_pdo_duckdb.dll -m | grep pdo_duckdb
