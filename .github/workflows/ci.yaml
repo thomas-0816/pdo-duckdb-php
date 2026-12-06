@@ -160,7 +160,7 @@ jobs:
           pie install -v pecl/parallel
           php -m
           php -m | grep parallel
-          php -d-dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
+          php -dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
 
   windows_82_83:
     name: Windows 8.2/8.3
@@ -221,7 +221,7 @@ jobs:
           pie install -v pecl/parallel
           php -m
           php -m | grep parallel
-          php -d-dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
+          php -dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
 
   asan:
     name: ASAN
