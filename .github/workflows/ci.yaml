@@ -140,7 +140,7 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: pie
-          extensions: swoole-alpha
+          extensions: swoole
         env:
           phpts: ${{ matrix.ts }}
           update: true
@@ -195,7 +195,7 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: pie
-          extensions: swoole-alpha
+          extensions: swoole
         env:
           phpts: ${{ matrix.ts }}
           update: true

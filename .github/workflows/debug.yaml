@@ -46,7 +46,7 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: composer, pie
-          extensions: ${{ startsWith(matrix.os, 'windows') && 'swoole-alpha' || '' }}
+          extensions: ${{ startsWith(matrix.os, 'windows') && 'swoole' || '' }}
         env:
           phpts: ${{ matrix.thread-safety }}
           verbose: true
