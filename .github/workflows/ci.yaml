@@ -156,6 +156,7 @@ jobs:
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_swoole.php
       - name: Test extension with Parallel
         if: matrix.php-version != '8.6' && matrix.ts == 'ts'
+        shell: bash
         run: |
           pie install -v pecl/parallel
           php -m
@@ -217,6 +218,7 @@ jobs:
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_swoole.php
       - name: Test extension with Parallel
         if: matrix.php-version != '8.6' && matrix.ts == 'ts'
+        shell: bash
         run: |
           pie install -v pecl/parallel
           php -m
