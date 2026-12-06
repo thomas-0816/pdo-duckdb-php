@@ -154,6 +154,13 @@ jobs:
           php -dextension=$(pwd)/php_pdo_duckdb.dll -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch(PDO::FETCH_ASSOC));'
           php -dextension=$(pwd)/php_pdo_duckdb.dll test.php
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_swoole.php
+      - name: Test extension with Parallel
+        if: matrix.php-version != '8.6' && matrix.ts == 'ts'
+        run: |
+          pie install -v pecl/parallel
+          php -m
+          php -m | grep parallel
+          php -d-dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
 
   windows_82_83:
     name: Windows 8.2/8.3
@@ -208,6 +215,13 @@ jobs:
           php -dextension=$(pwd)/php_pdo_duckdb.dll -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch(PDO::FETCH_ASSOC));'
           php -dextension=$(pwd)/php_pdo_duckdb.dll test.php
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_swoole.php
+      - name: Test extension with Parallel
+        if: matrix.php-version != '8.6' && matrix.ts == 'ts'
+        run: |
+          pie install -v pecl/parallel
+          php -m
+          php -m | grep parallel
+          php -d-dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
 
   asan:
     name: ASAN
