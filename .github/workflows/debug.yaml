@@ -46,6 +46,7 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: composer, pie
+          extensions: ${{ startsWith(matrix.os, 'windows') && 'swoole' || '' }}
         env:
           phpts: ${{ matrix.thread-safety }}
           verbose: true
@@ -65,8 +66,6 @@ jobs:
           if [ "$php_version" != "8.6" ]; then
               if [ "$RUNNER_OS" != "Windows" ]; then
                   sudo pie install -v swoole/swoole
-              else
-                  pie install -v swoole/swoole
               fi
               php -m | grep swoole
               php --ri swoole
