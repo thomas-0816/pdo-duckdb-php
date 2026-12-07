@@ -881,20 +881,23 @@ ini_set('swoole.aio_thread_num', 8); // default: max. number of CPU cores
 // server workers: $server->set(['worker_num' => 8]);
 $start = microtime(true);
 Swoole\Coroutine\run(function() {
+    $results = [];
     $waitGroup = new Swoole\Coroutine\WaitGroup();
     for ($i = 0; $i < 8; $i++) {
-        Swoole\Coroutine::create(function () use ($waitGroup) {
-            $waitGroup->add();
+        $waitGroup->add();
+        Swoole\Coroutine::create(function () use ($waitGroup, $i, &$results) {
             $pdo = new PDO('duckdb::memory:');
             // $pdo = new PDO('duckdb:/tmp/test.db', null, null, [
             //     PDO::DUCKDB_ATTR_CONFIG => ['access_mode' => 'read_only']]); # SWOOLE_PROCESS
             // $pdo = new PDO('duckdb:/tmp/test.db'); # SWOOLE_THREAD
             $pdo->exec('select sleep_ms(1000)');
+            $results[] = $i;
             echo '.';
             $waitGroup->done();
         });
     }
     $waitGroup->wait(10);
+    print_r($results);
 });
 echo microtime(true) - $start, PHP_EOL; // 1 second
 ```
@@ -914,8 +917,8 @@ Swoole\Coroutine\run(function() {
   $sql = "ATTACH 'quack:127.0.0.1:9494' AS remote (TOKEN 'secret'); USE remote;";
   $waitGroup = new Swoole\Coroutine\WaitGroup();
   for ($i = 0; $i < 8; $i++) {
+    $waitGroup->add();
     Swoole\Coroutine::create(function () use ($waitGroup, $sql) {
-      $waitGroup->add();
       $client = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_INIT_COMMAND => $sql]);
       $client->exec("INSERT INTO table1 VALUES ('foo', 'bar')");
       $waitGroup->done();
