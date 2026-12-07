@@ -10,8 +10,8 @@ $start = microtime(true);
 Swoole\Coroutine\run(function() {
     $wg = new Swoole\Coroutine\WaitGroup();
     for ($i = 0; $i < 5; $i++) {
+        $wg->add();
         Swoole\Coroutine::create(function () use ($wg) {
-            $wg->add();
             $pdo = new PDO('duckdb::memory:');
             $pdo->exec("select sleep_ms(1000)");
             echo '.';
@@ -30,8 +30,8 @@ Swoole\Coroutine\run(function() {
     $wg = new Swoole\Coroutine\WaitGroup();
     $pdo = new PDO('duckdb::memory:');
     for ($i = 0; $i < 5; $i++) {
+        $wg->add();
         Swoole\Coroutine::create(function () use ($wg, $pdo) {
-            $wg->add();
             $pdo->exec("select sleep_ms(1000)");
             echo '.';
             $wg->done();
@@ -49,8 +49,8 @@ Swoole\Coroutine\run(function() {
     $pdo->exec('create table orders (user_id integer primary key)');
     $wg = new Swoole\Coroutine\WaitGroup();
     for ($i = 0; $i < 10; $i++) {
+        $wg->add();
         Swoole\Coroutine::create(function () use ($wg, $pdo, $i) {
-            $wg->add();
             usleep(rand(100_000, 200_000));
             $pdo->exec("INSERT INTO orders (user_id) VALUES ($i)");
             $wg->done();
@@ -127,8 +127,8 @@ Swoole\Coroutine\run(function() {
     $list = new Swoole\Thread\ArrayList();
     $wg = new Swoole\Coroutine\WaitGroup();
     for ($i = 0; $i < 10; $i++) {
+        $wg->add();
         $coroutines[] = Swoole\Coroutine::create(function() use ($i, $pdo, $wg) {
-            $wg->add();
             usleep(rand(5_000, 10_000));
             $pdo->exec("INSERT INTO orders (user_id) VALUES ($i)");
             $wg->done();
