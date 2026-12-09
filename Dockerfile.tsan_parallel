@@ -35,7 +35,7 @@ EOF
 
 RUN <<EOF
     set -euxo pipefail
-    git clone --depth=1 --branch=PHP-8.5 https://github.com/php/php-src.git /tmp/php-src
+    git clone --depth=1 --branch=PHP-8.6 https://github.com/php/php-src.git /tmp/php-src
     cd /tmp/php-src
     # TSan's sigaction interceptor keeps its proxy installed whenever
     # SA_SIGINFO is set, even when the handler is SIG_DFL. PHP's re-raise path
