@@ -16,7 +16,7 @@ This extension supports all DuckDB types: Text, Numeric, Date, Time, Interval, J
 
 Supported PHP versions (nts & zts): 8.2, 8.3, 8.4, 8.5, 8.6
 
-Supported operating systems: Ubuntu 22+, Debian 12+, Fedora 42+, openSUSE 16+, AmazonLinux, Arch, Alma, Rocky, Alpine, Wolfi OS, Windows Server 2022/2025, macOS 15+
+Supported operating systems: Ubuntu 22+, Debian 12+, Fedora 42+, openSUSE 16+, AmazonLinux, Arch, Alma 10+, Rocky 10+, Rhel 10+, Alpine, Wolfi OS, Windows Server 2022/2025, macOS 15+
 
 Supported CPU architectures: x86_64/amd64 for Linux and Windows (AVX2-compatible), aarch64/arm64 for Linux and MacOS
 
