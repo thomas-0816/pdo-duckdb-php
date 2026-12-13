@@ -30,6 +30,8 @@ jobs:
           update: true
       - name: Validate
         run: composer validate --strict
+      - name: Audit dependencies
+        run: composer audit
   linux_macos:
     name: Linux, MacOS
     runs-on: ${{ matrix.os }}
