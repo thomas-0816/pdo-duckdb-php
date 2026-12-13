@@ -215,7 +215,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build container
-        run: docker build --no-cache -f Dockerfile.redhat -t pdo_duckdb_redhat .
+        run: |
+          docker build --no-cache -f Dockerfile.redhat -t pdo_duckdb_redhat .
+          docker build --no-cache -f Dockerfile.redhat9 -t pdo_duckdb_redhat9 .
 
   phpofficial:
     name: "Docker: php official"
