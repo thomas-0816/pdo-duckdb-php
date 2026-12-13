@@ -1,0 +1,26 @@
+# docker build --no-cache -f Dockerfile.redhat9 -t pdo_duckdb_redhat9 .
+# docker run --rm -it pdo_duckdb_redhat9
+
+FROM redhat/ubi9-minimal:latest
+ENV TERM="xterm-256color"
+ENV LC_ALL="C.UTF-8"
+ENV TZ="Europe/Berlin"
+RUN <<EOF
+    set -euxo pipefail
+    microdnf module enable -y php:8.3
+    microdnf install -y --nodocs libstdc++ php-cli php-pdo php-devel git
+    microdnf reinstall -y --nodocs tzdata
+    ln -snf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
+    git clone --depth=1 --branch=main https://github.com/thomas-0816/pdo-duckdb-php.git
+    cd pdo-duckdb-php/
+    curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-static-libs-linux-amd64.tar.gz" -o duckdb-static-libs-linux-amd64.tar.gz
+    tar xvzf duckdb-static-libs-linux-amd64.tar.gz
+    tar xvzf libduckdb-src.tar.gz
+    phpize
+    ./configure --with-pdo-duckdb
+    make -j$(nproc)
+    make install
+    echo "extension=pdo_duckdb.so" > /etc/php.d/90-pdo_duckdb.ini
+    php -m | grep duckdb
+    php -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch(PDO::FETCH_ASSOC));'
+EOF
