@@ -1,0 +1,3 @@
+# Intentional for the build/test images in this repository
+DS-0001 # :latest base images are deliberate to test against current distro releases
+DS-0002 # image runs as root (needed to build and install the extension)
