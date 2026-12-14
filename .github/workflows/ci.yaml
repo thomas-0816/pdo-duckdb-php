@@ -548,8 +548,8 @@ jobs:
           exit-code: '1'
           hide-progress: true
       - name: Upload Trivy scan results to GitHub Security tab
-        # Fork pull requests get a read-only token and cannot upload SARIF.
-        if: ${{ !cancelled() && !github.event.pull_request.head.repo.fork }}
+        # Still upload when the scan step fails due to findings; skip on cancellation.
+        if: ${{ !cancelled() }}
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-results.sarif
