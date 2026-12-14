@@ -70,6 +70,7 @@ EOF
 
 # php 8.6
 FROM php:8.6-cli AS php86
+HEALTHCHECK NONE
 COPY --from=php85 /etc/issue /etc/issue
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"

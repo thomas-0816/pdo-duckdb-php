@@ -2,6 +2,7 @@
 # docker run --rm -it pdo_duckdb_redhat9
 
 FROM redhat/ubi9-minimal:latest
+HEALTHCHECK NONE
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
 ENV TZ="Europe/Berlin"
@@ -10,6 +11,7 @@ RUN <<EOF
     microdnf module enable -y php:8.3
     microdnf install -y --nodocs libstdc++ php-cli php-pdo php-devel git
     microdnf reinstall -y --nodocs tzdata
+    microdnf clean all
     ln -snf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
     git clone --depth=1 --branch=main https://github.com/thomas-0816/pdo-duckdb-php.git
     cd pdo-duckdb-php/
