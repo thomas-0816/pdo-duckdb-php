@@ -9,8 +9,9 @@ This is a personal non-commercial project, so there is no bug bounty program.
 ## Security checks
 
 All CI workflows use minimal privileges and are audited by zizmor.
-All CI jobs use actions from trusted authors.\
-All code is tested using AddressSanitizer (ASAN), UndefinedBehaviorSanitizer (UBSAN), ThreadSanitizer (TSAN) and Valgrind.
+All CI jobs use actions from trusted authors, pinned to commit hashes, monitored by Dependabot.\
+The repository is scanned for leaked secrets by Trivy, its supply-chain is tracked by OpenSSF Scorecard.\
+All code is tested using AddressSanitizer (ASAN), UndefinedBehaviorSanitizer (UBSAN), ThreadSanitizer (TSAN), Valgrind and GitHub CodeQL.
 All release files are scanned with ClamAV for malware before publication.
 Releases are additionally checked by Aikido Security on the Packagist platform, see <https://intel.aikido.dev/packages/packagist/thomas-0816/pdo-duckdb-php>.
 The DuckDB static libraries are fetched from the official DuckDB GitHub releases using HTTPS.
