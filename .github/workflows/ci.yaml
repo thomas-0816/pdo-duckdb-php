@@ -547,6 +547,7 @@ jobs:
           output: trivy-results.sarif
           exit-code: '1'
           hide-progress: true
+          cache: 'false'
       - name: Upload Trivy scan results to GitHub Security tab
         # Still upload when the scan step fails due to findings; skip on cancellation.
         if: ${{ !cancelled() }}
