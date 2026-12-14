@@ -731,6 +731,7 @@ SET threads = 4;
 SET memory_limit = '4GB';
 SET max_temp_directory_size = '4GB';
 SET allowed_configs = ['memory_limit', 'threads'];
+SET temp_directory = '/mnt/storage';
 
 # Lock configuration
 SET lock_configuration = true;
@@ -754,6 +755,10 @@ SET http_client_pool_capacity = 4;
 
 # Disable fsync (DuckDB 2.x)
 SET fsync_mode = 'none';
+
+# Faster imports
+SET preserve_insertion_order = false;
+SET checkpoint_threshold = '128MB';
 ```
 
 A complete list is available in the DuckDB documentation: [Securing DuckDB](https://duckdb.org/docs/current/operations_manual/securing_duckdb/overview).\
@@ -771,6 +776,22 @@ or use the PDO::DUCKDB_ATTR_CONFIG connection options array:
 ```php
 $db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_CONFIG =>
     ['threads' => 2, 'async_threads' => 4, 'memory_limit' => '4GB']]);
+```
+
+Data-at-Rest Encryption (AES-GCM-256):
+
+```php
+$db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_INIT_COMMAND =>
+    "ATTACH '/tmp/encrypted.db' AS encrypted (ENCRYPTION_KEY 'secret'); USE encrypted;"]);
+```
+
+Parquet Encryption (AES-GCM-256):
+
+```php
+$key = '01234567890123456789012345678912'; // 32 bytes = AES-256
+$db = new PDO('duckdb::memory:');
+$db->exec("COPY (SELECT 42) TO '/tmp/encrypted.parquet' (encryption_config {footer_key_value: '$key'})");
+var_dump($db->query("SELECT * from read_parquet('/tmp/encrypted.parquet', encryption_config = {footer_key_value: '$key'})")->fetchColumn());
 ```
 
 The DuckDB security model is described [here](https://duckdb.org/security).
@@ -1055,6 +1076,12 @@ trivy fs --scanners vuln,secret,misconfig,license --exit-code 1 .
 - [Awesome DuckDB](https://github.com/davidgasquez/awesome-duckdb)
 - [DuckDB books](https://duckdb.org/library/?type=book)
 - [DuckDB talks](https://duckdb.org/library/?type=talk)
+
+## Useful articles
+
+- Free Space Reclaiming: <https://duckdblab.org/en/post/duckdb-vacuum-reclaim-space/>
+- Materialized Views Reimagined: <https://duckdblab.org/en/post/duckdb-ctas-parquet-data-product-backend/>
+- Encryption at Rest: <https://duckdblab.org/en/post/duckdb-data-encryption-guide/>
 
 ## AI Disclosure
 
