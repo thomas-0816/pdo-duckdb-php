@@ -93,6 +93,13 @@ try {
     echo "Caught: " . trim($e->getMessage()) . "\n";
 }
 
+$tmpFile = tempnam(sys_get_temp_dir(), 'connect_config') . '.db';
+$db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_INIT_COMMAND =>
+    "ATTACH IF NOT EXISTS '{$tmpFile}' AS encrypted (ENCRYPTION_KEY 'secret'); USE encrypted;",
+]);
+$db->exec("create table if not exists t1 (i1 integer)");
+var_dump($db->query("select database_name from duckdb_databases() where database_name = 'encrypted'")->fetchColumn());
+
 ?>
 --EXPECTF--
 array(4) {
@@ -126,3 +133,4 @@ string(6) "v1.5.6"
 int(1001)
 int(1001)
 Caught: SQLSTATE[HY000]: Could not open DuckDB database: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+string(9) "encrypted"

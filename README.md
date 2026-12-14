@@ -790,8 +790,9 @@ Parquet Encryption (AES-GCM-256):
 ```php
 $key = '01234567890123456789012345678912'; // 32 bytes = AES-256
 $db = new PDO('duckdb::memory:');
-$db->exec("COPY (SELECT 42) TO '/tmp/encrypted.parquet' (encryption_config {footer_key_value: '$key'})");
-var_dump($db->query("SELECT * from read_parquet('/tmp/encrypted.parquet', encryption_config = {footer_key_value: '$key'})")->fetchColumn());
+$db->exec("COPY (SELECT 42) TO '/tmp/encrypted.parquet' (encryption_config {footer_key_value: '{$key}'})");
+$statement = $db->query("SELECT * from read_parquet('/tmp/encrypted.parquet', encryption_config = {footer_key_value: '{$key}'})");
+print_r($statement->fetchAll(PDO::FETCH_ASSOC));
 ```
 
 The DuckDB security model is described [here](https://duckdb.org/security).
@@ -1081,7 +1082,6 @@ trivy fs --scanners vuln,secret,misconfig,license --exit-code 1 .
 
 - Free Space Reclaiming: <https://duckdblab.org/en/post/duckdb-vacuum-reclaim-space/>
 - Materialized Views Reimagined: <https://duckdblab.org/en/post/duckdb-ctas-parquet-data-product-backend/>
-- Encryption at Rest: <https://duckdblab.org/en/post/duckdb-data-encryption-guide/>
 
 ## AI Disclosure
 

@@ -41,6 +41,13 @@ var_dump($statement->fetchAll(PDO::FETCH_ASSOC));
 $statement = $db->query("SELECT value FROM duckdb_settings() WHERE name IN ('threads', 'memory_limit')");
 var_dump($statement->fetchAll(PDO::FETCH_COLUMN));
 
+$parquetFile = sys_get_temp_dir() . '/encrypted.parquet';
+$key = '01234567890123456789012345678912'; // 32 bytes = AES-256
+$db = new PDO('duckdb::memory:');
+$db->exec("COPY (SELECT 42) TO '{$parquetFile}' (encryption_config {footer_key_value: '{$key}'})");
+$statement = $db->query("SELECT * from read_parquet('{$parquetFile}', encryption_config = {footer_key_value: '{$key}'})");
+var_dump($statement->fetchAll(PDO::FETCH_ASSOC));
+
 ?>
 --EXPECTF--
 array(3) {
@@ -345,4 +352,11 @@ array(2) {
   string(7) "3.7 GiB"
   [1]=>
   string(1) "1"
+}
+array(1) {
+  [0]=>
+  array(1) {
+    [42]=>
+    int(42)
+  }
 }
