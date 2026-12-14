@@ -1037,6 +1037,9 @@ intercept-build-20 make && run-clang-tidy-20 -p . -quiet
 docker build --progress=plain -f Dockerfile.coverage -t pdo_duckdb_coverage .
 docker run --rm -w /pdo-duckdb-php/ pdo_duckdb_coverage /bin/sh -c 'tar -cf - ./coverage/' | tar -xvf - --one-top-level=coverage/
 chromium coverage/coverage/index.html
+
+# vulnerability, secret, misconfiguration and license scanning
+trivy fs --scanners vuln,secret,misconfig,license --exit-code 1 .
 ```
 
 ## Symfony, Laravel, Quack
