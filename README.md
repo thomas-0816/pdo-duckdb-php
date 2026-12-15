@@ -762,7 +762,7 @@ SET checkpoint_threshold = '128MB';
 ```
 
 A complete list is available in the DuckDB documentation: [Securing DuckDB](https://duckdb.org/docs/current/operations_manual/securing_duckdb/overview).\
-Asynchronous I/O is described [here](https://duckdb.org/docs/2.0/data/io).
+Asynchronous I/O is described [here](https://duckdb.org/docs/current/data/io).
 
 You can also run SQL statements when the connection is estabilshed using PDO::DUCKDB_ATTR_INIT_COMMAND:
 
