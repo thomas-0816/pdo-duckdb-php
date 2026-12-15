@@ -1080,7 +1080,7 @@ trivy fs --scanners vuln,secret,misconfig,license --exit-code 1 .
 
 ## Useful articles
 
-- Free Space Reclaiming: <https://duckdblab.org/en/post/duckdb-vacuum-reclaim-space/>
+- Free Disk Space Reclaiming: <https://duckdblab.org/en/post/duckdb-vacuum-reclaim-space/>
 - Materialized Views Reimagined: <https://duckdblab.org/en/post/duckdb-ctas-parquet-data-product-backend/>
 
 ## AI Disclosure
