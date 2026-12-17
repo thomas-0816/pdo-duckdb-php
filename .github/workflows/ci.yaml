@@ -21,13 +21,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.6'
           coverage: none
           tools: composer
-        env:
-          update: true
       - name: Validate
         run: composer validate --strict
       - name: Audit dependencies
@@ -57,14 +55,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup PHP ${{ matrix.php-version }} ${{ matrix.thread-safety }} ${{ matrix.variant }}
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: pie
         env:
           phpts: ${{ matrix.thread-safety }}
-          update: true
       - name: Build & Test
         env:
           os: ${{ matrix.os }}
@@ -137,7 +134,7 @@ jobs:
           args: --with-pdo-duckdb
           test-workers: 1
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
@@ -145,7 +142,6 @@ jobs:
           extensions: swoole
         env:
           phpts: ${{ matrix.ts }}
-          update: true
       - name: Test extension with Swoole
         if: matrix.php-version != '8.6'
         shell: bash
@@ -200,7 +196,7 @@ jobs:
           args: --with-pdo-duckdb
           test-workers: 1
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
@@ -208,7 +204,6 @@ jobs:
           extensions: swoole
         env:
           phpts: ${{ matrix.ts }}
-          update: true
       - name: Test extension with Swoole
         shell: bash
         run: |
@@ -231,14 +226,41 @@ jobs:
     name: ASAN
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        thread-safety:
+          - zts
+          - nts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: ASAN Tests
-        run: docker build --pull --no-cache -f Dockerfile.asan -t pdo_duckdb_asan .
-      - name: ASAN Tests zts
-        run: docker build --pull --no-cache -f Dockerfile.asan_zts -t pdo_duckdb_asan_zts .
+      - name: Setup PHP ${{ matrix.thread-safety }} with ASAN
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          coverage: none
+        env:
+          asan: true
+          phpts: ${{ matrix.thread-safety }}
+      - name: Build and test with ASAN
+        env:
+          CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-sanitize=object-size -fno-omit-frame-pointer -fno-optimize-sibling-calls -O1
+          CXXFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-sanitize=object-size -fno-omit-frame-pointer -fno-optimize-sibling-calls -O1
+          LDFLAGS: -fsanitize=address,undefined
+          ASAN_OPTIONS: verify_asan_link_order=0:detect_odr_violation=0:detect_leaks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          sudo timedatectl set-timezone "Europe/Berlin"
+          curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-static-libs-linux-amd64.tar.gz" -o duckdb-static-libs-linux-amd64.tar.gz
+          tar xvzf duckdb-static-libs-linux-amd64.tar.gz
+          tar xvzf libduckdb-src.tar.gz
+          phpize
+          ./configure --with-pdo-duckdb
+          make -j$(nproc)
+          php -d extension=$(pwd)/modules/pdo_duckdb.so -m | grep duckdb
+          NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
 
   asan-swoole:
     name: ASAN Swoole
@@ -300,13 +322,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: 8.5
           coverage: none
         env:
           phpts: ${{ matrix.thread-safety }}
-          update: true
       - name: Build & Test
         run: |
           sudo timedatectl set-timezone "Europe/Berlin"
@@ -331,12 +352,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5'
           coverage: none
-        env:
-          update: true
       - name: Install clang-format and clang-tidy
         run: sudo apt-get update && sudo apt-get install -y clang-format-20 clang-tidy-20
       - name: Build & Analyze
@@ -444,14 +463,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5'
           coverage: none
           extensions: parallel
         env:
           phpts: zts
-          update: true
       - name: Build PHP with pdo-duckdb-php parallel
         run: |
           sudo timedatectl set-timezone "Europe/Berlin"
