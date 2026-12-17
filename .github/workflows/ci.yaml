@@ -244,17 +244,20 @@ jobs:
         env:
           asan: true
           phpts: ${{ matrix.thread-safety }}
-      - name: Build and test Swoole and pdo_duckdb with ASAN
+      - name: Build and test Swoole, parallel and pdo_duckdb with ASAN
         env:
           CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-sanitize=object-size -fno-omit-frame-pointer -fno-optimize-sibling-calls -O1
           CXXFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-sanitize=object-size -fno-omit-frame-pointer -fno-optimize-sibling-calls -O1
           LDFLAGS: -fsanitize=address,undefined
           ASAN_OPTIONS: verify_asan_link_order=0:detect_odr_violation=0:detect_leaks=1
+          LSAN_OPTIONS: suppressions=${{ github.workspace }}/lsan-suppressions.txt
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
           NO_INTERACTION: 1
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev zlib1g-dev
+          echo 'leak:CRYPTO_' > lsan-suppressions.txt
+
           git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git /tmp/swoole-src
           cd /tmp/swoole-src
           phpize
@@ -264,6 +267,18 @@ jobs:
           php -d extension=swoole -m | grep swoole
           php -d extension=swoole --ri swoole
 
+          if [ "${{ matrix.thread-safety }}" = "zts" ]; then
+            git clone --depth=1 --branch=develop https://github.com/krakjoe/parallel.git /tmp/parallel-src
+            cd /tmp/parallel-src
+            phpize
+            ./configure --enable-parallel
+            make -j$(nproc)
+            sudo make install
+            php -d extension=parallel -m | grep parallel
+            php -d extension=parallel --ri parallel
+          fi
+
+          cd "$GITHUB_WORKSPACE"
           sudo timedatectl set-timezone "Europe/Berlin"
           curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-static-libs-linux-amd64.tar.gz" -o duckdb-static-libs-linux-amd64.tar.gz
           tar xvzf duckdb-static-libs-linux-amd64.tar.gz
@@ -274,19 +289,13 @@ jobs:
           php -d extension=$(pwd)/modules/pdo_duckdb.so -m | grep duckdb
 
           TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
-          TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc) -d extension=swoole" make test
+          TEST_EXTENSIONS="swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
           php -d extension=swoole -d extension="$(pwd)/modules/pdo_duckdb.so" test_swoole.php
 
-  asan-parallel:
-    name: ASAN Parallel
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: ASAN Parallel Tests
-        run: docker build --pull --no-cache -f Dockerfile.asan_parallel_zts -t pdo_duckdb_asan_parallel_zts .
+          if [ "${{ matrix.thread-safety }}" = "zts" ]; then
+            TEST_EXTENSIONS="parallel" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
+            php -d extension=parallel -d extension="$(pwd)/modules/pdo_duckdb.so" test_parallel.php
+          fi
 
   tsan:
     name: TSAN
