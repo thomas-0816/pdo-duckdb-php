@@ -584,6 +584,7 @@ $db->exec("INSERT INTO t1 VALUES ('foo', [42, 21], ['bar', 'baz'])");
 $statement = $db->query('SELECT * FROM t1');
 var_dump($statement->fetchObject(Person::class));
 
+unset($recursive);
 gc_collect_cycles();
 
 ?>

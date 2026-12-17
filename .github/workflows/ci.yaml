@@ -246,6 +246,7 @@ jobs:
           phpts: ${{ matrix.thread-safety }}
       - name: Build and test Swoole, parallel and pdo_duckdb with ASAN
         env:
+          THREAD_SAFETY: ${{ matrix.thread-safety }}
           CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-sanitize=object-size -fno-omit-frame-pointer -fno-optimize-sibling-calls -O1
           CXXFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-sanitize=object-size -fno-omit-frame-pointer -fno-optimize-sibling-calls -O1
           LDFLAGS: -fsanitize=address,undefined
@@ -257,17 +258,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev zlib1g-dev
           echo 'leak:CRYPTO_' > lsan-suppressions.txt
-
+          # swoole
           git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git /tmp/swoole-src
           cd /tmp/swoole-src
           phpize
-          ./configure --enable-swoole-curl --enable-sockets ${{ matrix.thread-safety == 'zts' && '--enable-swoole-thread' || '' }}
+          ./configure --enable-swoole-curl --enable-sockets $([ "$THREAD_SAFETY" = "zts" ] && echo '--enable-swoole-thread')
           make -j$(nproc)
           sudo make install
           php -d extension=swoole -m | grep swoole
           php -d extension=swoole --ri swoole
-
-          if [ "${{ matrix.thread-safety }}" = "zts" ]; then
+          # parallel
+          if [ "$THREAD_SAFETY" = "zts" ]; then
             git clone --depth=1 --branch=develop https://github.com/krakjoe/parallel.git /tmp/parallel-src
             cd /tmp/parallel-src
             phpize
@@ -275,26 +276,25 @@ jobs:
             make -j$(nproc)
             sudo make install
             php -d extension=parallel -m | grep parallel
-            php -d extension=parallel --ri parallel
           fi
-
+          # pdo_duckdb
           cd "$GITHUB_WORKSPACE"
-          sudo timedatectl set-timezone "Europe/Berlin"
           curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-static-libs-linux-amd64.tar.gz" -o duckdb-static-libs-linux-amd64.tar.gz
           tar xvzf duckdb-static-libs-linux-amd64.tar.gz
           tar xvzf libduckdb-src.tar.gz
           phpize
           ./configure --with-pdo-duckdb
           make -j$(nproc)
-          php -d extension=$(pwd)/modules/pdo_duckdb.so -m | grep duckdb
-
+          sudo make install
+          php -d extension=pdo_duckdb -m | grep duckdb
+          # test
+          sudo timedatectl set-timezone "Europe/Berlin"
           TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
           TEST_EXTENSIONS="swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
-          php -d extension=swoole -d extension="$(pwd)/modules/pdo_duckdb.so" test_swoole.php
-
-          if [ "${{ matrix.thread-safety }}" = "zts" ]; then
+          php -d extension=swoole -d extension=pdo_duckdb test_swoole.php
+          if [ "$THREAD_SAFETY" = "zts" ]; then
             TEST_EXTENSIONS="parallel" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
-            php -d extension=parallel -d extension="$(pwd)/modules/pdo_duckdb.so" test_parallel.php
+            php -d extension=parallel -d extension=pdo_duckdb test_parallel.php
           fi
 
   tsan:
