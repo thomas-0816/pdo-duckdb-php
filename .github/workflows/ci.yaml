@@ -290,7 +290,7 @@ jobs:
           # test
           sudo timedatectl set-timezone "Europe/Berlin"
           TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
-          TEST_EXTENSIONS="swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
+          TEST_EXTENSIONS="sockets curl mysqlnd swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
           php -d extension=swoole -d extension=pdo_duckdb test_swoole.php
           if [ "$THREAD_SAFETY" = "zts" ]; then
             TEST_EXTENSIONS="parallel" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
