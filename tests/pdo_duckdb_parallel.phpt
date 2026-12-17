@@ -55,6 +55,34 @@ foreach ($futures as $future) {
 }
 var_dump($db->query("select * from t order by i")->fetchAll(PDO::FETCH_COLUMN));
 
+
+$parquet = sys_get_temp_dir() . '/pdo_duckdb_read_write_race_' . microtime(true) . '.parquet';
+$db = new PDO('duckdb::memory:');
+$db->exec("COPY (SELECT 0 AS id, 0 AS version) TO '{$parquet}' (FORMAT parquet)");
+$writer = new parallel\Runtime();
+$future = $writer->run(function ($parquet) {
+    $db = new PDO('duckdb::memory:');
+    for ($i = 1; ; $i++) {
+        $db->exec("COPY (SELECT range AS id, {$i} AS version FROM range({$i})) TO '{$parquet}' (FORMAT parquet)");
+    }
+}, [$parquet]);
+$deadline = microtime(true) + 10;
+for ($reads = 1; microtime(true) < $deadline; $reads++) {
+    try {
+        $db->query("SELECT * FROM read_parquet('{$parquet}')")->fetchAll(PDO::FETCH_NUM);
+    } catch (Throwable $e) {
+        echo sprintf("reader broke after %s reads: %s: %s\n", $reads, get_class($e), $e->getMessage());
+        break;
+    }
+}
+$future->cancel();
+$writer->close();
+@unlink($parquet);
+if (microtime(true) >= $deadline) {
+    echo 'reader did not break within timeout', PHP_EOL;
+}
+echo 'finished.', PHP_EOL;
+
 ?>
 --EXPECTF--
 NULL
@@ -95,3 +123,5 @@ array(8) {
   [7]=>
   int(7)
 }
+reader broke after %d reads: PDOException: SQLSTATE[HY000]: Invalid Error: TProtocolException: Invalid data
+finished.
