@@ -86,7 +86,7 @@ jobs:
         if: matrix.php-version != '8.6'
         run: |
           sudo pie install -v swoole/swoole
-          TEST_EXTENSIONS="sockets curl mysqlnd swoole" NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q" make test
+          TEST_EXTENSIONS="sockets curl pdo_sqlite swoole" NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q" make test
           php -m
           php -m | grep swoole
           php -d extension=$(pwd)/modules/pdo_duckdb.so test_swoole.php
@@ -223,7 +223,7 @@ jobs:
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
 
   asan:
-    name: ASAN ${{ matrix.thread-safety }}
+    name: ASAN
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -260,6 +260,8 @@ jobs:
           echo 'leak:CRYPTO_' > lsan-suppressions.txt
           # PHP pgsql has no per-thread globals destructor; suppress its GINIT leak, https://github.com/php/php-src/issues/26340
           echo 'leak:zm_globals_ctor_pgsql' >> lsan-suppressions.txt
+          # PHP 8.5.14 lacks the per-thread zend_strtod cache cleanup, https://github.com/php/php-src/issues/26008
+          echo 'leak:Balloc' >> lsan-suppressions.txt
 
           git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git /tmp/swoole-src
           cd /tmp/swoole-src
@@ -292,7 +294,7 @@ jobs:
 
           sudo timedatectl set-timezone "Europe/Berlin"
           TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
-          TEST_EXTENSIONS="sockets curl swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
+          TEST_EXTENSIONS="sockets curl pdo_sqlite swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
           php -d extension=swoole -d extension=pdo_duckdb test_swoole.php
           if [ "$THREAD_SAFETY" = "zts" ]; then
             TEST_EXTENSIONS="parallel" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
