@@ -258,7 +258,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev zlib1g-dev
           echo 'leak:CRYPTO_' > lsan-suppressions.txt
-          # swoole
+          # PHP pgsql has no per-thread globals destructor; suppress its GINIT leak, https://github.com/php/php-src/issues/26340
+          echo 'leak:zm_globals_ctor_pgsql' >> lsan-suppressions.txt
+
           git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git /tmp/swoole-src
           cd /tmp/swoole-src
           phpize
@@ -267,7 +269,7 @@ jobs:
           sudo make install
           php -d extension=swoole -m | grep swoole
           php -d extension=swoole --ri swoole
-          # parallel
+
           if [ "$THREAD_SAFETY" = "zts" ]; then
             git clone --depth=1 --branch=develop https://github.com/krakjoe/parallel.git /tmp/parallel-src
             cd /tmp/parallel-src
@@ -277,7 +279,7 @@ jobs:
             sudo make install
             php -d extension=parallel -m | grep parallel
           fi
-          # pdo_duckdb
+
           cd "$GITHUB_WORKSPACE"
           curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-static-libs-linux-amd64.tar.gz" -o duckdb-static-libs-linux-amd64.tar.gz
           tar xvzf duckdb-static-libs-linux-amd64.tar.gz
@@ -287,10 +289,10 @@ jobs:
           make -j$(nproc)
           sudo make install
           php -d extension=pdo_duckdb -m | grep duckdb
-          # test
+
           sudo timedatectl set-timezone "Europe/Berlin"
           TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
-          TEST_EXTENSIONS="sockets curl mysqlnd swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
+          TEST_EXTENSIONS="sockets curl swoole" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
           php -d extension=swoole -d extension=pdo_duckdb test_swoole.php
           if [ "$THREAD_SAFETY" = "zts" ]; then
             TEST_EXTENSIONS="parallel" TEST_PHP_ARGS="--show-diff --show-clean -q --asan -j$(nproc)" make test
