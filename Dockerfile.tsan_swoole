@@ -83,6 +83,7 @@ EOF
 # reported (halt_on_error=1 stays in TSAN_OPTIONS).
 # - Swoole registers stdio file handles per Swoole\Thread, reaching PHP's php://
 #   stream wrapper whose static cli_out/cli_err counters every thread bumps.
+# https://github.com/php/php-src/issues/25915
 RUN printf '%s\n' 'race:*php_stream_url_wrap_php*' > /tsan.supp
 
 WORKDIR /pdo-duckdb-php
