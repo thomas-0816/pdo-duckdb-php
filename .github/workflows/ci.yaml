@@ -181,7 +181,6 @@ jobs:
           tar xvzf libduckdb-src.tar.gz
           ls -lisa
           MSYS_NO_PATHCONV=1 tzutil /s "W. Europe Standard Time"
-          echo 'C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin' >> "$GITHUB_PATH"
       - name: Build extension
         uses: php/php-windows-builder/extension@227d3cb94e4fd9e9ab9459020df2394ee9a00eb4 # 1.10.0
         with:
