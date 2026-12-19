@@ -15,7 +15,7 @@
 #include <functional>
 #include <new>
 
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+#if defined(__GNUC__) || defined(__clang__)
 #include <sched.h>
 
 /* Weak declarations of the Swoole entry points. Weak references bind at
@@ -39,11 +39,11 @@ namespace {
 
 /* Run `fn` on Swoole's async thread pool while yielding the current coroutine,
  * or synchronously when Swoole is not available / not inside a coroutine.
- * The connection lock is held for the whole call. On Windows Swoole support
- * is compiled out entirely, so run inline. */
+ * The connection lock is held for the whole call. On MSVC Swoole support is
+ * compiled out entirely, so run inline. */
 void swoole_run(void *lock, const std::function<void()> &fn)
 {
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+#if defined(__GNUC__) || defined(__clang__)
 	if (swoole_coroutine_is_in == NULL || swoole_coroutine_is_in() == 0) {
 		fn();
 		return;
@@ -82,7 +82,7 @@ extern "C" {
  * time). Used by PHP_MINFO(). */
 int pdo_duckdb_swoole_loaded(void)
 {
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+#if defined(__GNUC__) || defined(__clang__)
 	return swoole_coroutine_is_in != NULL;
 #else
 	return 0;
@@ -94,7 +94,7 @@ int pdo_duckdb_swoole_loaded(void)
  * compiled out), marking the connection as not Swoole-async capable. */
 void *pdo_duckdb_thread_lock_new(void)
 {
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+#if defined(__GNUC__) || defined(__clang__)
 	if (swoole_coroutine_is_in == NULL) {
 		return NULL;
 	}
