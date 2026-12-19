@@ -99,9 +99,9 @@ jobs:
           php -m | grep parallel
           php -d extension=$(pwd)/modules/pdo_duckdb.so test_parallel.php
 
-  windows_84_85_86:
-    name: Windows
-    runs-on: ${{ (matrix.php-version == '8.6' && 'windows-2025-vs2026') || 'windows-2022' }}
+  windows_84_85:
+    name: Windows PHP 8.4, 8.5
+    runs-on: windows-2022
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -109,7 +109,6 @@ jobs:
         php-version:
           - 8.4
           - 8.5
-          - 8.6
         ts:
           - nts
           - ts
@@ -143,7 +142,6 @@ jobs:
         env:
           phpts: ${{ matrix.ts }}
       - name: Test extension with Swoole
-        if: matrix.php-version != '8.6'
         shell: bash
         run: |
           php -m | grep swoole
@@ -153,7 +151,7 @@ jobs:
           php -dextension=$(pwd)/php_pdo_duckdb.dll test.php
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_swoole.php
       - name: Test extension with Parallel
-        if: matrix.php-version != '8.6' && matrix.ts == 'ts'
+        if: matrix.ts == 'ts'
         shell: bash
         run: |
           pie install -v pecl/parallel
@@ -161,8 +159,58 @@ jobs:
           php -m | grep parallel
           php -dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
 
+  windows_86:
+    name: Windows PHP 8.6
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        ts:
+          - nts
+          - ts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download libduckdb
+        shell: bash
+        run: |
+          curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-static-libs-windows-amd64.tar.gz" -o duckdb-static-libs-windows-amd64.tar.gz
+          tar xvzf duckdb-static-libs-windows-amd64.tar.gz
+          tar xvzf libduckdb-src.tar.gz
+          ls -lisa
+          MSYS_NO_PATHCONV=1 tzutil /s "W. Europe Standard Time"
+          echo 'C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin' >> "$GITHUB_PATH"
+      - name: Build extension
+        uses: php/php-windows-builder/extension@227d3cb94e4fd9e9ab9459020df2394ee9a00eb4 # 1.10.0
+        with:
+          php-version: '8.6'
+          ts: ${{ matrix.ts }}
+          arch: x64
+          args: --with-pdo-duckdb --with-toolset=clang
+          test-workers: 1
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          coverage: none
+          tools: pie
+        env:
+          phpts: ${{ matrix.ts }}
+      - name: Test extension with Parallel
+        if: matrix.ts == 'ts'
+        shell: bash
+        run: |
+          cp ./build/*/x64/Release*/php_pdo_duckdb.dll ./
+          php -dextension=$(pwd)/php_pdo_duckdb.dll -m | grep pdo_duckdb
+          pie install -v pecl/parallel
+          php -m
+          php -m | grep parallel
+          php -dextension=$(pwd)/php_pdo_duckdb.dll test_parallel.php
+
   windows_82_83:
-    name: Windows 8.2/8.3
+    name: Windows PHP 8.2/8.3
     runs-on: windows-2022
     timeout-minutes: 5
     strategy:
@@ -263,7 +311,7 @@ jobs:
           # PHP 8.5.14 lacks the per-thread zend_strtod cache cleanup, https://github.com/php/php-src/issues/26008
           echo 'leak:Balloc' >> lsan-suppressions.txt
 
-          git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git /tmp/swoole-src
+          git clone --depth=1 --branch=v6.3.2 https://github.com/swoole/swoole-src.git /tmp/swoole-src
           cd /tmp/swoole-src
           phpize
           ./configure --enable-swoole-curl --enable-sockets $([ "$THREAD_SAFETY" = "zts" ] && echo '--enable-swoole-thread')

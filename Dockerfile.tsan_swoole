@@ -54,7 +54,7 @@ EOF
 RUN <<EOF
     set -euxo pipefail
     export PATH="/tmp/php-tsan/bin:$PATH"
-    git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git
+    git clone --depth=1 --branch=v6.3.2 https://github.com/swoole/swoole-src.git
     cd /swoole-src
     phpize
     ./configure --enable-swoole-curl --enable-sockets --enable-swoole-thread --with-php-config=/tmp/php-tsan/bin/php-config
