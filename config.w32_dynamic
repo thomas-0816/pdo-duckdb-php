@@ -26,6 +26,10 @@ if (PHP_PDO_DUCKDB != "no") {
 			null,
 			"/DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 /EHsc /arch:AVX2 /bigobj /std:c++17");
 
+		// clang-cl builds against MSVC-built PHP headers need the same define as
+		// MSVC builds; see the comment in config.w32.
+		ADD_FLAG("CFLAGS", "/DENABLE_INTSAFE_SIGNED_FUNCTIONS");
+
 		ADD_FLAG("CFLAGS_PDO_DUCKDB", "/I " + DUCKDB_PATH + " /I " + DUCKDB_PATH + "\\include");
 		ADD_FLAG("LDFLAGS_PDO_DUCKDB", "/LIBPATH:" + DUCKDB_PATH + " /CETCOMPAT");
 		ADD_FLAG("LIBS_PDO_DUCKDB", "duckdb.lib");

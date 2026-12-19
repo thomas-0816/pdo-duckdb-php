@@ -24,6 +24,13 @@ if (PHP_PDO_DUCKDB != "no") {
 	// line and overrides the /MD from toolset_setup_build_mode().
 	ADD_FLAG("CFLAGS", "/MT");
 
+	// php-src's config.w32.phpize.in omits ENABLE_INTSAFE_SIGNED_FUNCTIONS for
+	// the clang toolset (unlike the MSVC toolset) and does not define the
+	// PHP_HAVE_BUILTIN_* macros that a clang-built PHP has in php_config.h.
+	// Without this, Zend/zend_operators.h falls back to LongLongAdd/LongLongSub,
+	// which intsafe.h only declares when ENABLE_INTSAFE_SIGNED_FUNCTIONS is set.
+	ADD_FLAG("CFLAGS", "/DENABLE_INTSAFE_SIGNED_FUNCTIONS");
+
 	ADD_FLAG("CFLAGS_PDO_DUCKDB", "/I " + DUCKDB_PATH + " /DDUCKDB_STATIC_BUILD");
 	ADD_FLAG("LDFLAGS_PDO_DUCKDB", "/LIBPATH:" + DUCKDB_PATH);
 	// rstrtmgr.lib provides the Rm* restart manager calls duckdb makes when it
