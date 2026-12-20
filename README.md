@@ -7,7 +7,7 @@ DuckDB is an embedded SQL database engine designed for high-performance analytic
 `pdo_duckdb` is a native DuckDB database driver for the PHP Data Objects (PDO) interface.\
 As a native PHP extension, it is implemented in C/C++ and does not require PHP FFI or preloading.\
 Compared to FFI, pdo_duckdb offers much more performance and lower latency by processing query results and type conversions in C/C++.
-It is also thread safe and fully tested with FrankenPHP (PHP-ZTS), Swoole and Parallel.
+It is also thread safe and fully tested with FrankenPHP (PHP-ZTS), Swoole, Parallel and Fibers.
 
 The release packages contain pre-compiled binaries for all supported platforms and DuckDB is directly included.\
 DuckDB extensions work the same way as they do in DuckDB CLI.
@@ -712,6 +712,36 @@ SET memory_limit = '128M';
 SELECT count(*), sum(i), avg(d1), stddev(i1), avg(length(h1)), avg(date_diff('day', current_date, created))
 FROM '/tmp/test.parquet';
 /* Run Time (s): real 0.170 user 0.616465 sys 0.051658 */
+```
+
+## Concurrent/Parallel Queries with Fibers
+
+```php
+$fibers = [];
+for ($i = 0; $i < 8; $i++) {
+    $fiber = new Fiber(function() use ($i): int {
+        $db = new PDO('duckdb::memory:'); // DuckDB: 1 connection per query
+        $db->exec('select sleep_ms(1000)');
+        return $i;
+    });
+    $fiber->start();
+    $fibers[] = $fiber;
+}
+
+do {
+    $pending = false;
+    foreach ($fibers as $fiber) {
+        if ($fiber->isSuspended()) {
+            $fiber->resume();
+            $pending = true;
+        }
+    }
+} while ($pending);
+
+foreach ($fibers as $fiber) {
+    var_dump($fiber->getReturn());
+}
+# total 1s
 ```
 
 ## Security
