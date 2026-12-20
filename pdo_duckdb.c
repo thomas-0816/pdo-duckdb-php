@@ -235,6 +235,7 @@ PHP_RINIT_FUNCTION(pdo_duckdb)
 {
 	(void) type;
 	(void) module_number;
+	ZEND_TSRMLS_CACHE_UPDATE();
 	return SUCCESS;
 }
 /* }}} */
