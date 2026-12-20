@@ -277,6 +277,15 @@ PHP_MINFO_FUNCTION(pdo_duckdb)
 }
 /* }}} */
 
+/* {{{ pdo_duckdb_fiber_active */
+/* Return the active fiber from C code so C++ files avoid referencing EG()
+ * directly (which would import _tsrm_ls_cache with C++ linkage on ZTS). */
+void *pdo_duckdb_fiber_active(void)
+{
+	return EG(active_fiber);
+}
+/* }}} */
+
 /* {{{ pdo_duckdb_module_entry */
 zend_module_entry pdo_duckdb_module_entry = {
 	STANDARD_MODULE_HEADER,

@@ -23,7 +23,7 @@ namespace {
 template <typename Fn>
 void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 {
-	zend_fiber *fiber = EG(active_fiber);
+	zend_fiber *fiber = static_cast<zend_fiber *>(pdo_duckdb_fiber_active());
 	if (fiber != NULL && !zend_fiber_switch_blocked()) {
 		struct {
 			std::mutex mutex;
@@ -45,6 +45,7 @@ void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 			});
 		} catch (...) {
 			/* Thread creation failed: fall back to the synchronous path. */
+			job.thread = {};
 		}
 
 		if (job.thread.joinable()) {

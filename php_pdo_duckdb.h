@@ -101,6 +101,10 @@ duckdb_state pdo_duckdb_swoole_query(void *lock, duckdb_connection connection, c
 duckdb_data_chunk pdo_duckdb_swoole_fetch_chunk(void *lock, duckdb_connection connection, duckdb_result result);
 duckdb_data_chunk pdo_duckdb_swoole_result_get_chunk(void *lock, duckdb_connection connection, duckdb_result result, idx_t chunk_index);
 
+/* Return the active fiber from C code so C++ files avoid referencing EG()
+ * directly (which would import _tsrm_ls_cache with C++ linkage on ZTS). */
+void *pdo_duckdb_fiber_active(void);
+
 /* Plain-PHP Fiber offload (no Swoole/async extension required).
  * DuckDB blocking calls are run on a short-lived worker thread while the
  * current fiber is suspended with zend_fiber_suspend(). Resuming the fiber
