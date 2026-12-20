@@ -9,6 +9,7 @@
 
 #include "php.h"
 #include "Zend/zend_fibers.h"
+#include "Zend/zend_interfaces.h"
 #include "php_pdo_duckdb.h"
 #include <condition_variable>
 #include <mutex>
@@ -49,7 +50,12 @@ void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 		if (job.thread.joinable()) {
 			zval resume_value;
 			ZVAL_UNDEF(&resume_value);
+#if PHP_VERSION_ID >= 80400
 			zend_fiber_suspend(fiber, NULL, &resume_value);
+#else
+			/* zend_fiber_suspend() is not exported before PHP 8.4. */
+			zend_call_method_with_0_params(&fiber->std, zend_ce_fiber, NULL, "suspend", &resume_value);
+#endif
 			if (!Z_ISUNDEF(resume_value)) {
 				zval_ptr_dtor(&resume_value);
 			}
