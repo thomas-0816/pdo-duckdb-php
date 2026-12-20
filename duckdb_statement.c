@@ -37,13 +37,17 @@ static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 		   stmt->active_query_string, so prepare and execute that SQL. */
 		if (H->thread_lock) {
 			state = pdo_duckdb_swoole_prepare(H->thread_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
+		} else if (H->fiber_lock) {
+			state = pdo_duckdb_fiber_prepare(H->fiber_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
 		} else {
 			state = duckdb_prepare(H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
 		}
 
-		if (state != DuckDBSuccess) {
-			const char *err = S->stmt ? duckdb_prepare_error(S->stmt) : NULL;
-			zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "prepare error");
+		if (state != DuckDBSuccess || EG(exception)) {
+			if (!EG(exception)) {
+				const char *err = S->stmt ? duckdb_prepare_error(S->stmt) : NULL;
+				zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "prepare error");
+			}
 			if (S->stmt) {
 				duckdb_destroy_prepare(&S->stmt);
 			}
@@ -54,12 +58,16 @@ static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 	if (H->unbuffered) {
 		if (H->thread_lock) {
 			state = pdo_duckdb_swoole_execute_prepared_streaming(H->thread_lock, H->conn, S->stmt, &S->result);
+		} else if (H->fiber_lock) {
+			state = pdo_duckdb_fiber_execute_prepared_streaming(H->fiber_lock, H->conn, S->stmt, &S->result);
 		} else {
 			state = duckdb_execute_prepared_streaming(S->stmt, &S->result);
 		}
 	} else {
 		if (H->thread_lock) {
 			state = pdo_duckdb_swoole_execute_prepared(H->thread_lock, H->conn, S->stmt, &S->result);
+		} else if (H->fiber_lock) {
+			state = pdo_duckdb_fiber_execute_prepared(H->fiber_lock, H->conn, S->stmt, &S->result);
 		} else {
 			state = duckdb_execute_prepared(S->stmt, &S->result);
 		}
@@ -67,9 +75,11 @@ static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 	if (stmt->supports_placeholders == PDO_PLACEHOLDER_NONE && S->stmt) {
 		duckdb_destroy_prepare(&S->stmt);
 	}
-	if (state != DuckDBSuccess) {
-		const char *err = duckdb_result_error(&S->result);
-		zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "execute error");
+	if (state != DuckDBSuccess || EG(exception)) {
+		if (!EG(exception)) {
+			const char *err = duckdb_result_error(&S->result);
+			zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "execute error");
+		}
 		duckdb_destroy_result(&S->result);
 		return 0;
 	}
@@ -551,6 +561,8 @@ static int duckdb_stmt_fetch(pdo_stmt_t *stmt, enum pdo_fetch_orientation ori, z
 		if (S->is_streaming) {
 			if (S->thread_lock) {
 				S->chunk = pdo_duckdb_swoole_fetch_chunk(S->thread_lock, NULL, *res);
+			} else if (S->fiber_lock) {
+				S->chunk = pdo_duckdb_fiber_fetch_chunk(S->fiber_lock, NULL, *res);
 			} else {
 				S->chunk = duckdb_fetch_chunk(*res);
 			}
@@ -559,6 +571,8 @@ static int duckdb_stmt_fetch(pdo_stmt_t *stmt, enum pdo_fetch_orientation ori, z
 				S->chunk = NULL;
 			} else if (S->thread_lock) {
 				S->chunk = pdo_duckdb_swoole_result_get_chunk(S->thread_lock, NULL, *res, S->next_chunk_index++);
+			} else if (S->fiber_lock) {
+				S->chunk = pdo_duckdb_fiber_result_get_chunk(S->fiber_lock, NULL, *res, S->next_chunk_index++);
 			} else {
 				S->chunk = duckdb_result_get_chunk(*res, S->next_chunk_index++);
 			}
