@@ -30,6 +30,11 @@ var_dump($statement->fetch(PDO::FETCH_ASSOC));
 var_dump($statement->getColumnMeta(0));
 var_dump($statement->getColumnMeta(1));
 
+$db->exec('CREATE TABLE t AS SELECT NULL AS x');
+$statement = $db->query('select * from t');
+var_dump($statement->fetch(PDO::FETCH_ASSOC));
+var_dump($statement->getColumnMeta(0));
+
 ?>
 --EXPECTF--
 string(4) "null"
@@ -223,6 +228,27 @@ array(7) {
   }
   ["name"]=>
   string(20) "CAST(NULL AS "JSON")"
+  ["len"]=>
+  int(0)
+  ["precision"]=>
+  int(0)
+}
+array(1) {
+  ["x"]=>
+  NULL
+}
+array(7) {
+  ["native_type"]=>
+  string(4) "null"
+  ["pdo_type"]=>
+  int(0)
+  ["duckdb:decl_type"]=>
+  string(6) ""NULL""
+  ["flags"]=>
+  array(0) {
+  }
+  ["name"]=>
+  string(1) "x"
   ["len"]=>
   int(0)
   ["precision"]=>
