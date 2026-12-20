@@ -38,7 +38,6 @@ More information about [migrating to DuckDB 2.0](https://duckdb.org/docs/preview
 2.x backward compatibility settings:
 
 ```sql
-SET error_on_division_by_zero = false;
 SET default_transaction_invalidation_policy = 'SYNTACTIC_ERRORS_DO_NOT_INVALIDATE';
 ```
 

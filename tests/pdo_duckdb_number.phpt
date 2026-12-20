@@ -6,11 +6,10 @@ pdo_duckdb
 <?php
 
 $db = new PDO('duckdb::memory:');
-$db->exec('SET error_on_division_by_zero=false');
-$statement = $db->query("SELECT 0/0, 0//0"); // -nan, null
+$statement = $db->query("SELECT 0/0, try(0//0)"); // -nan, null
 var_dump($statement->fetchAll(PDO::FETCH_ASSOC));
 
-$statement = $db->query("SELECT 1/0, -1/0, 1//0, -1//0"); // inf, -inf, null, null
+$statement = $db->query("SELECT 1/0, -1/0, try(1//0), try(-1//0)"); // inf, -inf, null, null
 var_dump($statement->fetchAll(PDO::FETCH_ASSOC));
 
 $statement = $db->query("SELECT 1/0::float, -1/0::float, 0/0::float"); // inf, -inf, -nan
@@ -87,7 +86,7 @@ array(1) {
   array(2) {
     ["(0 / 0)"]=>
     float(NAN)
-    ["(0 // 0)"]=>
+    ["TRY((0 // 0))"]=>
     NULL
   }
 }
@@ -98,9 +97,9 @@ array(1) {
     float(INF)
     ["(-1 / 0)"]=>
     float(-INF)
-    ["(1 // 0)"]=>
+    ["TRY((1 // 0))"]=>
     NULL
-    ["(-1 // 0)"]=>
+    ["TRY((-1 // 0))"]=>
     NULL
   }
 }
