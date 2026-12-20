@@ -290,6 +290,8 @@ $db->exec("CREATE INDEX table1_hnsw ON table1 USING HNSW (embeddings) WITH (metr
 $db->exec('INSERT INTO table1 VALUES (1, [1, 2, 3])');
 $db->exec('INSERT INTO table1 VALUES (2, [4, 5, 6])');
 
+$db->exec("PRAGMA hnsw_compact_index('table1_hnsw')"); # after delete
+
 $statement = $db->query('
     SELECT id, array_cosine_distance(embeddings, [1.1, 2.1, 3.1]::FLOAT[3]) as distance
     FROM table1 WHERE distance <= 0.01 ORDER BY distance
@@ -300,6 +302,8 @@ print_r($statement->fetch(PDO::FETCH_ASSOC));
 #     [id] => 1
 #     [distance] => 0.0001407862
 ```
+
+For more information about the Vector Similarity Search Extension, see the [documentation](https://duckdb.org/docs/current/core_extensions/vss).
 
 ## Views
 
