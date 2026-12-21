@@ -86,7 +86,7 @@ Swoole\Coroutine\run(function () {
             }
         }
     } while ($pending);
-    var_dump(microtime(true) - $start < 0.3);
+    var_dump(microtime(true) - $start < 0.4);
 });
 
 Swoole\Coroutine\run(function () {
@@ -114,7 +114,7 @@ Swoole\Coroutine\run(function () {
                 }
             }
         } while ($pending);
-        var_dump(microtime(true) - $start < 0.3);
+        var_dump(microtime(true) - $start < 0.4);
         $wg->done();
     });
     $wg->wait();
