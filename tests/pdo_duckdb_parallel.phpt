@@ -88,7 +88,7 @@ $futures = [
     parallel\run(function() {
         for ($i = 0; $i < 2; $i++) {
             $fibers[] = new Fiber(function () {
-                $db = new PDO('duckdb::memory:');
+                $db = new PDO('duckdb::memory:p1');
                 $db->exec('SELECT sleep_ms(150)');
             });
             $fibers[$i]->start();
@@ -106,7 +106,7 @@ $futures = [
     parallel\run(function() {
         for ($i = 0; $i < 2; $i++) {
             $fibers[] = new Fiber(function () {
-                $db = new PDO('duckdb::memory:');
+                $db = new PDO('duckdb::memory:p1');
                 $db->exec('SELECT sleep_ms(150)');
             });
             $fibers[$i]->start();
@@ -124,7 +124,10 @@ $futures = [
 ];
 $futures[0]->value();
 $futures[1]->value();
-var_dump(microtime(true) - $start < 0.2);
+$time = microtime(true) - $start;
+if ($time > 0.2) {
+    var_dump($time);
+}
 
 ?>
 --EXPECTF--

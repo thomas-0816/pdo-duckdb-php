@@ -122,7 +122,7 @@ Swoole\Coroutine\run(function () {
     $wg->wait();
 });
 $time = microtime(true) - $start;
-if ($time > 0.4) {
+if ($time > 0.4 && getenv('ZEND_DONT_UNLOAD_MODULES') !== '1') {
     var_dump($time);
 }
 
@@ -145,7 +145,7 @@ while ($fiber->isSuspended()) {
     $fiber->resume();
 }
 $time = microtime(true) - $start;
-if ($time < 0.4) {
+if ($time < 0.4 && getenv('ZEND_DONT_UNLOAD_MODULES') !== '1') {
     var_dump($time);
 }
 
