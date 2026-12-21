@@ -46,8 +46,8 @@ Swoole\Coroutine\run(function() {
     $wg = new Swoole\Coroutine\WaitGroup();
 
     /* Hold the connection lock with a slow query. The second coroutine
-     * reaches swoole_run() while the lock is taken, so it has to wait in
-     * the busy loop (swoole_coroutine_usleep branch). */
+     * reaches swoole_run() while the lock is taken, so its worker waits
+     * on the mutex until the slow query completes. */
     $wg->add();
     Swoole\Coroutine::create(function () use ($wg, $pdo) {
         $pdo->query('SELECT sleep_ms(500)')->fetchAll();
@@ -63,6 +63,48 @@ Swoole\Coroutine\run(function() {
     $wg->wait();
     echo 'done', PHP_EOL;
 });
+
+Swoole\Coroutine\run(function () use ($db) {
+    $start = microtime(true);
+    $fibers = [];
+    $fibers[] = new Fiber(function () {
+        $db = new PDO('duckdb::memory:');
+        $db->exec('SELECT sleep_ms(250)');
+    });
+    $fibers[0]->start();
+    $fibers = [];
+    $fibers[] = new Fiber(function () {
+        $db = new PDO('duckdb::memory:');
+        $db->exec('SELECT sleep_ms(250)');
+    });
+    $fibers[1]->start();
+    do {
+        $pending = false;
+        foreach ($fibers as $fiber) {
+            if ($fiber->isSuspended()) {
+                $fiber->resume();
+                $pending = true;
+            }
+        }
+    } while ($pending);
+
+    echo microtime(true) - $start, PHP_EOL;
+});
+
+/* Swoole coroutine and Fiber calls on one connection serialize. */
+$fiber = new Fiber(function () use ($db) {
+    $db->exec('SELECT sleep_ms(200)');
+    return $db->query('SELECT x FROM t')->fetchColumn();
+});
+$fiber->start();
+$coro = null;
+Swoole\Coroutine\run(function () use ($db, &$coro) {
+    $coro = $db->query('SELECT x FROM t')->fetchColumn();
+});
+while ($fiber->isSuspended()) {
+    $fiber->resume();
+}
+var_dump($coro, $fiber->getReturn());
 
 ?>
 --EXPECTF--
