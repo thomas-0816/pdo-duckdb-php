@@ -94,9 +94,6 @@ static void duckdb_handle_closer(pdo_dbh_t *dbh)
 		if (H->thread_lock) {
 			pdo_duckdb_thread_lock_free(H->thread_lock);
 		}
-		if (H->fiber_lock) {
-			pdo_duckdb_fiber_lock_free(H->fiber_lock);
-		}
 		efree(H);
 		dbh->driver_data = NULL;
 	}
@@ -120,7 +117,7 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options)
 	H->error_msg[0] = '\0';
 	H->emulate_prepares = (int) pdo_attr_lval(driver_options, PDO_ATTR_EMULATE_PREPARES, 0);
 	H->thread_lock = pdo_duckdb_thread_lock_new();
-	H->fiber_lock = H->thread_lock ? NULL : pdo_duckdb_fiber_lock_new();
+	H->swoole_loaded = pdo_duckdb_swoole_loaded();
 	dbh->driver_data = H;
 
 	/* Extract path — PDO passes the part after the first colon */
@@ -158,7 +155,7 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options)
 		}
 	}
 
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		state = pdo_duckdb_swoole_get_or_create_from_cache(H->thread_lock, pdo_duckdb_instance_cache, (strcmp(dbname, ":memory:") == 0) ? NULL : dbname, &H->db, config, &err);
 	} else {
 		state = duckdb_get_or_create_from_cache(pdo_duckdb_instance_cache, (strcmp(dbname, ":memory:") == 0) ? NULL : dbname, &H->db, config, &err);
@@ -174,9 +171,6 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options)
 		if (H->thread_lock) {
 			pdo_duckdb_thread_lock_free(H->thread_lock);
 		}
-		if (H->fiber_lock) {
-			pdo_duckdb_fiber_lock_free(H->fiber_lock);
-		}
 		efree(dbname);
 		dbh->driver_data = NULL;
 		efree(H);
@@ -185,7 +179,7 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options)
 	if (err) duckdb_free(err);
 	efree(dbname);
 
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		state = pdo_duckdb_swoole_connect(H->thread_lock, H->db, &H->conn);
 	} else {
 		state = duckdb_connect(H->db, &H->conn);
@@ -195,9 +189,6 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options)
 		zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: Could not create DuckDB connection");
 		if (H->thread_lock) {
 			pdo_duckdb_thread_lock_free(H->thread_lock);
-		}
-		if (H->fiber_lock) {
-			pdo_duckdb_fiber_lock_free(H->fiber_lock);
 		}
 		dbh->driver_data = NULL;
 		efree(H);
@@ -211,10 +202,10 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options)
 			zend_string *init_command = zstr_strip_zerobytes(Z_STR_P(init_zval));
 			if (ZSTR_LEN(init_command) > 0) {
 				duckdb_result res;
-				if (H->thread_lock) {
+				if (H->swoole_loaded && !EG(active_fiber)) {
 					state = pdo_duckdb_swoole_query(H->thread_lock, H->conn, ZSTR_VAL(init_command), &res);
-				} else if (H->fiber_lock) {
-					state = pdo_duckdb_fiber_query(H->fiber_lock, H->conn, ZSTR_VAL(init_command), &res);
+				} else if (H->thread_lock) {
+					state = pdo_duckdb_fiber_query(H->thread_lock, H->conn, ZSTR_VAL(init_command), &res);
 				} else {
 					state = duckdb_query(H->conn, ZSTR_VAL(init_command), &res);
 				}
@@ -249,7 +240,6 @@ static bool duckdb_handle_preparer(pdo_dbh_t *dbh, zend_string *sql, pdo_stmt_t 
 	stmt->driver_data = S;
 	S->stmt = NULL;
 	S->thread_lock = H->thread_lock;
-	S->fiber_lock = H->fiber_lock;
 	S->result_set = 0;
 	S->done = 0;
 	S->chunk = NULL;
@@ -271,10 +261,10 @@ static bool duckdb_handle_preparer(pdo_dbh_t *dbh, zend_string *sql, pdo_stmt_t 
 
 	char *prepared_sql = zstr_prepare(sql);
 	duckdb_state state;
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		state = pdo_duckdb_swoole_prepare(H->thread_lock, H->conn, prepared_sql, &S->stmt);
-	} else if (H->fiber_lock) {
-		state = pdo_duckdb_fiber_prepare(H->fiber_lock, H->conn, prepared_sql, &S->stmt);
+	} else if (H->thread_lock) {
+		state = pdo_duckdb_fiber_prepare(H->thread_lock, H->conn, prepared_sql, &S->stmt);
 	} else {
 		state = duckdb_prepare(H->conn, prepared_sql, &S->stmt);
 	}
@@ -303,10 +293,10 @@ static zend_long duckdb_handle_doer(pdo_dbh_t *dbh, const zend_string *sql)
 	duckdb_result result;
 	zend_string *prepared_sql = zstr_strip_zerobytes(sql);
 	duckdb_state state;
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		state = pdo_duckdb_swoole_query(H->thread_lock, H->conn, ZSTR_VAL(prepared_sql), &result);
-	} else if (H->fiber_lock) {
-		state = pdo_duckdb_fiber_query(H->fiber_lock, H->conn, ZSTR_VAL(prepared_sql), &result);
+	} else if (H->thread_lock) {
+		state = pdo_duckdb_fiber_query(H->thread_lock, H->conn, ZSTR_VAL(prepared_sql), &result);
 	} else {
 		state = duckdb_query(H->conn, ZSTR_VAL(prepared_sql), &result);
 	}
@@ -360,10 +350,10 @@ static bool duckdb_handle_begin(pdo_dbh_t *dbh)
 	pdo_duckdb_db_handle *H = (pdo_duckdb_db_handle *) dbh->driver_data;
 	duckdb_result res;
 	duckdb_state st;
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		st = pdo_duckdb_swoole_query(H->thread_lock, H->conn, "BEGIN TRANSACTION", &res);
-	} else if (H->fiber_lock) {
-		st = pdo_duckdb_fiber_query(H->fiber_lock, H->conn, "BEGIN TRANSACTION", &res);
+	} else if (H->thread_lock) {
+		st = pdo_duckdb_fiber_query(H->thread_lock, H->conn, "BEGIN TRANSACTION", &res);
 	} else {
 		st = duckdb_query(H->conn, "BEGIN TRANSACTION", &res);
 	}
@@ -383,10 +373,10 @@ static bool duckdb_handle_commit(pdo_dbh_t *dbh)
 	pdo_duckdb_db_handle *H = (pdo_duckdb_db_handle *) dbh->driver_data;
 	duckdb_result res;
 	duckdb_state st;
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		st = pdo_duckdb_swoole_query(H->thread_lock, H->conn, "COMMIT", &res);
-	} else if (H->fiber_lock) {
-		st = pdo_duckdb_fiber_query(H->fiber_lock, H->conn, "COMMIT", &res);
+	} else if (H->thread_lock) {
+		st = pdo_duckdb_fiber_query(H->thread_lock, H->conn, "COMMIT", &res);
 	} else {
 		st = duckdb_query(H->conn, "COMMIT", &res);
 	}
@@ -406,10 +396,10 @@ static bool duckdb_handle_rollback(pdo_dbh_t *dbh)
 	pdo_duckdb_db_handle *H = (pdo_duckdb_db_handle *) dbh->driver_data;
 	duckdb_result res;
 	duckdb_state st;
-	if (H->thread_lock) {
+	if (H->swoole_loaded && !EG(active_fiber)) {
 		st = pdo_duckdb_swoole_query(H->thread_lock, H->conn, "ROLLBACK", &res);
-	} else if (H->fiber_lock) {
-		st = pdo_duckdb_fiber_query(H->fiber_lock, H->conn, "ROLLBACK", &res);
+	} else if (H->thread_lock) {
+		st = pdo_duckdb_fiber_query(H->thread_lock, H->conn, "ROLLBACK", &res);
 	} else {
 		st = duckdb_query(H->conn, "ROLLBACK", &res);
 	}
