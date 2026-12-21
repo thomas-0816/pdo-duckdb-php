@@ -15,7 +15,7 @@ HEALTHCHECK NONE
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
 
-ENV TSAN_OPTIONS="halt_on_error=1:exitcode=1:ignore_noninstrumented_modules=1"
+ENV TSAN_OPTIONS="halt_on_error=1:exitcode=1:ignore_noninstrumented_modules=1:suppressions=/tsan.supp"
 ENV USE_ZEND_ALLOC="0"
 ENV ZEND_DONT_UNLOAD_MODULES="1"
 ENV CC="clang"
@@ -77,6 +77,13 @@ RUN <<EOF
     make -j$(nproc)
     make install
 EOF
+
+# Upstream PHP core race, unrelated to pdo-duckdb: zend_fiber_get_page_size()
+# lazily initializes a shared function-static while parallel worker threads
+# start their first Fiber. Both threads store the same value, so the race is
+# benign. Suppress only this function so all other races still abort TSan
+# (halt_on_error=1 stays in TSAN_OPTIONS). See https://github.com/php/php-src/issues/26406
+RUN printf '%s\n' 'race:zend_fiber_get_page_size' > /tsan.supp
 
 WORKDIR /pdo-duckdb-php
 
