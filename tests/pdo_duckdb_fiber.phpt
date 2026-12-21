@@ -12,6 +12,7 @@ $fiber = new Fiber(function () use ($db) {
     return $db->query('SELECT x, s FROM t ORDER BY x')->fetchAll(PDO::FETCH_KEY_PAIR);
 });
 $fiber->start();
+
 var_dump($fiber->isSuspended());
 while ($fiber->isSuspended()) {
     $fiber->resume();
@@ -100,6 +101,17 @@ do {
     }
 } while ($pending);
 var_dump(microtime(true) - $start > 0.4);
+
+$fibers = [];
+for ($i = 0; $i < 8; $i++) {
+    $fiber = new Fiber(function() use ($i): int {
+        $db = new PDO('duckdb::memory:');
+        $db->exec('select sleep_ms(1000)');
+        return $i;
+    });
+    $fiber->start();
+    $fibers[] = $fiber;
+}
 
 ?>
 --EXPECT--
