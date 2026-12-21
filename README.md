@@ -721,7 +721,7 @@ $fibers = [];
 for ($i = 0; $i < 8; $i++) {
     $fiber = new Fiber(function() use ($i): int {
         $db = new PDO('duckdb::memory:'); // DuckDB: 1 connection per query
-        $db->exec('select sleep_ms(1000)');
+        $db->exec('select sleep_ms(1000)'); // executed in worker thread
         return $i;
     });
     $fiber->start();
