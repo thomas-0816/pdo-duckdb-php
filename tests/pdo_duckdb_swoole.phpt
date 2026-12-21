@@ -64,8 +64,8 @@ Swoole\Coroutine\run(function() {
     echo 'done', PHP_EOL;
 });
 
+$start = microtime(true);
 Swoole\Coroutine\run(function () {
-    $start = microtime(true);
     $fibers = [];
     $fibers[] = new Fiber(function () {
         $db = new PDO('duckdb::memory:s1');
@@ -86,14 +86,17 @@ Swoole\Coroutine\run(function () {
             }
         }
     } while ($pending);
-    var_dump(microtime(true) - $start < 0.4);
 });
+$time = microtime(true) - $start;
+if ($time > 0.4) {
+    var_dump($time);
+}
 
+$start = microtime(true);
 Swoole\Coroutine\run(function () {
     $wg = new Swoole\Coroutine\WaitGroup();
     $wg->add();
     Swoole\Coroutine::create(function () use ($wg) {
-        $start = microtime(true);
         $fibers = [];
         $fibers[] = new Fiber(function () {
             $db = new PDO('duckdb::memory:s2');
@@ -114,11 +117,14 @@ Swoole\Coroutine\run(function () {
                 }
             }
         } while ($pending);
-        var_dump(microtime(true) - $start < 0.4);
         $wg->done();
     });
     $wg->wait();
 });
+$time = microtime(true) - $start;
+if ($time > 0.4) {
+    var_dump($time);
+}
 
 $start = microtime(true);
 $db = new PDO('duckdb::memory:');
@@ -138,7 +144,10 @@ Swoole\Coroutine\run(function () use ($db) {
 while ($fiber->isSuspended()) {
     $fiber->resume();
 }
-var_dump(microtime(true) - $start > 0.4);
+$time = microtime(true) - $start;
+if ($time < 0.4) {
+    var_dump($time);
+}
 
 ?>
 --EXPECTF--
@@ -147,6 +156,3 @@ var_dump(microtime(true) - $start > 0.4);
 slow
 42
 done
-bool(true)
-bool(true)
-bool(true)

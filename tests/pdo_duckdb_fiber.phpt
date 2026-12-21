@@ -39,7 +39,7 @@ do {
 } while ($pending);
 var_dump(array_map(fn($fiber) => $fiber->getReturn(), $fibers));
 $time = microtime(true) - $start;
-if ($time > 0.4) {
+if ($time > 0.4 && getenv('ZEND_DONT_UNLOAD_MODULES') !== '1') { // skip for valgrind
     var_dump($time);
 }
 
@@ -67,7 +67,7 @@ do {
 echo count($fibers[0]->getReturn()), PHP_EOL;
 echo count($fibers[1]->getReturn()), PHP_EOL;
 $time = microtime(true) - $start;
-if ($time > 1.5) {
+if ($time > 1.5 && getenv('ZEND_DONT_UNLOAD_MODULES') !== '1') { // skip for valgrind
     var_dump($time);
 }
 
