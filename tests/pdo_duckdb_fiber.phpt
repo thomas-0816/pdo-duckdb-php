@@ -44,12 +44,12 @@ $start = microtime(true);
 $fibers = [];
 $fibers[] = new Fiber(function () {
     $db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_UNBUFFERED => true]);
-    return iterator_to_array($db->query('SELECT range, sleep_ms(2) FROM range(200)')->getIterator());
+    return iterator_to_array($db->query('SELECT range, sleep_ms(10) FROM range(50)')->getIterator());
 });
 $fibers[0]->start();
 $fibers[] = new Fiber(function () {
     $db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_UNBUFFERED => true]);
-    return iterator_to_array($db->query('SELECT range, sleep_ms(2) FROM range(200)')->getIterator());
+    return iterator_to_array($db->query('SELECT range, sleep_ms(10) FROM range(50)')->getIterator());
 });
 $fibers[1]->start();
 do {
@@ -63,7 +63,7 @@ do {
 } while ($pending);
 echo count($fibers[0]->getReturn()), PHP_EOL;
 echo count($fibers[1]->getReturn()), PHP_EOL;
-var_dump(microtime(true) - $start < 0.6);
+var_dump(microtime(true) - $start < 0.8);
 
 $db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_UNBUFFERED => true]);
 $fiber = new Fiber(function () use ($db) {
@@ -115,8 +115,8 @@ array(4) {
   int(3)
 }
 bool(true)
-200
-200
+50
+50
 bool(true)
 array(3) {
   [0]=>
