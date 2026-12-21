@@ -38,10 +38,12 @@ void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 				fn();
 				static_cast<std::mutex *>(lock)->unlock();
 				{
+					/* Notify while holding the mutex so the resumed fiber
+					 * cannot destroy `job` before this thread is done. */
 					std::lock_guard<std::mutex> guard(job.mutex);
 					job.done = true;
+					job.cv.notify_all();
 				}
-				job.cv.notify_all();
 			});
 		} catch (...) {
 			/* Thread creation failed: fall back to the synchronous path. */
@@ -49,6 +51,11 @@ void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 		}
 
 		if (job.thread.joinable()) {
+			/* The fiber waits on `done` instead of joining, so an exited
+			 * worker releases its stack even if the fiber is not resumed
+			 * immediately. */
+			job.thread.detach();
+
 			zval resume_value;
 			ZVAL_UNDEF(&resume_value);
 #if PHP_VERSION_ID >= 80400
@@ -60,14 +67,10 @@ void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 			if (!Z_ISUNDEF(resume_value)) {
 				zval_ptr_dtor(&resume_value);
 			}
-			{
-				/* Scope the lock so it is released before job.thread.join(). */
-				std::unique_lock<std::mutex> lk(job.mutex);
-				job.cv.wait(lk, [&job]() {
-					return job.done;
-				});
-			}
-			job.thread.join();
+			std::unique_lock<std::mutex> lk(job.mutex);
+			job.cv.wait(lk, [&job]() {
+				return job.done;
+			});
 			return;
 		}
 	}
