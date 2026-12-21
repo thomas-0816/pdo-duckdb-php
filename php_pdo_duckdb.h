@@ -50,8 +50,8 @@ typedef struct _pdo_duckdb_db_handle {
 	int auto_commit;         /* PDO::ATTR_AUTOCOMMIT */
 	int unbuffered;          /* PDO::DUCKDB_ATTR_UNBUFFERED */
 	int emulate_prepares;    /* PDO::ATTR_EMULATE_PREPARES */
-	void *thread_lock;       /* per-connection async serialization lock */
-	void *fiber_lock;        /* per-connection mutex for plain-PHP Fiber offload */
+	void *thread_lock;       /* per-connection mutex for async/Fiber offload */
+	int swoole_loaded;       /* TRUE if Swoole was loaded before this extension */
 } pdo_duckdb_db_handle;
 
 /* Statement data – one per PDOStatement handle */
@@ -66,8 +66,8 @@ typedef struct _pdo_duckdb_stmt {
 	int is_streaming;               /* TRUE if result is streaming */
 	idx_t next_chunk_index;         /* for non‑streaming results, index of next chunk */
 	idx_t total_rows;               /* total rows consumed from previous chunks */
-	void *thread_lock;              /* per-connection async serialization lock */
-	void *fiber_lock;               /* per-connection fiber serialization lock */
+	void *thread_lock;              /* per-connection serialization lock */
+	int swoole_loaded;              /* TRUE if Swoole was loaded before this extension */
 } pdo_duckdb_stmt;
 
 /* Helpers implemented in duckdb_stubs.cpp */
@@ -89,8 +89,6 @@ extern "C" {
  * weak (no link-time dependency); weak references bind at load time, so Swoole
  * must load before this extension or calls run synchronously. */
 int pdo_duckdb_swoole_loaded(void);           /* 1 iff Swoole loaded before this extension */
-void *pdo_duckdb_thread_lock_new(void);       /* new busy-flag lock, or NULL when Swoole unavailable */
-void pdo_duckdb_thread_lock_free(void *lock); /* release a lock from pdo_duckdb_thread_lock_new() */
 /* DuckDB calls serialized through `lock` via Swoole's async thread pool. */
 duckdb_state pdo_duckdb_swoole_get_or_create_from_cache(void *lock, duckdb_instance_cache instance_cache, const char *path, duckdb_database *out_database, duckdb_config config, char **out_error);
 duckdb_state pdo_duckdb_swoole_connect(void *lock, duckdb_database database, duckdb_connection *out_connection);
@@ -110,8 +108,8 @@ void *pdo_duckdb_fiber_active(void);
  * current fiber is suspended with zend_fiber_suspend(). Resuming the fiber
  * waits for the job to complete and returns the result. Implemented in
  * duckdb_fiber.cpp. */
-void *pdo_duckdb_fiber_lock_new(void);
-void pdo_duckdb_fiber_lock_free(void *lock);
+void *pdo_duckdb_thread_lock_new(void);
+void pdo_duckdb_thread_lock_free(void *lock);
 duckdb_state pdo_duckdb_fiber_prepare(void *lock, duckdb_connection connection, const char *query, duckdb_prepared_statement *out_statement);
 duckdb_state pdo_duckdb_fiber_execute_prepared(void *lock, duckdb_connection connection, duckdb_prepared_statement statement, duckdb_result *out_result);
 duckdb_state pdo_duckdb_fiber_execute_prepared_streaming(void *lock, duckdb_connection connection, duckdb_prepared_statement statement, duckdb_result *out_result);
