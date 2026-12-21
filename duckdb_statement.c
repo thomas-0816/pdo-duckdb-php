@@ -35,10 +35,10 @@ static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 	if (stmt->supports_placeholders == PDO_PLACEHOLDER_NONE) {
 		/* Emulated prepare: PDO core expanded the bound parameters into
 		   stmt->active_query_string, so prepare and execute that SQL. */
-		if (H->thread_lock) {
+		if (H->swoole_loaded && !EG(active_fiber)) {
 			state = pdo_duckdb_swoole_prepare(H->thread_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
-		} else if (H->fiber_lock) {
-			state = pdo_duckdb_fiber_prepare(H->fiber_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
+		} else if (H->thread_lock) {
+			state = pdo_duckdb_fiber_prepare(H->thread_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
 		} else {
 			state = duckdb_prepare(H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
 		}
@@ -56,18 +56,18 @@ static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 	}
 
 	if (H->unbuffered) {
-		if (H->thread_lock) {
+		if (H->swoole_loaded && !EG(active_fiber)) {
 			state = pdo_duckdb_swoole_execute_prepared_streaming(H->thread_lock, H->conn, S->stmt, &S->result);
-		} else if (H->fiber_lock) {
-			state = pdo_duckdb_fiber_execute_prepared_streaming(H->fiber_lock, H->conn, S->stmt, &S->result);
+		} else if (H->thread_lock) {
+			state = pdo_duckdb_fiber_execute_prepared_streaming(H->thread_lock, H->conn, S->stmt, &S->result);
 		} else {
 			state = duckdb_execute_prepared_streaming(S->stmt, &S->result);
 		}
 	} else {
-		if (H->thread_lock) {
+		if (H->swoole_loaded && !EG(active_fiber)) {
 			state = pdo_duckdb_swoole_execute_prepared(H->thread_lock, H->conn, S->stmt, &S->result);
-		} else if (H->fiber_lock) {
-			state = pdo_duckdb_fiber_execute_prepared(H->fiber_lock, H->conn, S->stmt, &S->result);
+		} else if (H->thread_lock) {
+			state = pdo_duckdb_fiber_execute_prepared(H->thread_lock, H->conn, S->stmt, &S->result);
 		} else {
 			state = duckdb_execute_prepared(S->stmt, &S->result);
 		}
@@ -559,20 +559,20 @@ static int duckdb_stmt_fetch(pdo_stmt_t *stmt, enum pdo_fetch_orientation ori, z
 		}
 
 		if (S->is_streaming) {
-			if (S->thread_lock) {
+			if (S->swoole_loaded && !EG(active_fiber)) {
 				S->chunk = pdo_duckdb_swoole_fetch_chunk(S->thread_lock, NULL, *res);
-			} else if (S->fiber_lock) {
-				S->chunk = pdo_duckdb_fiber_fetch_chunk(S->fiber_lock, NULL, *res);
+			} else if (S->thread_lock) {
+				S->chunk = pdo_duckdb_fiber_fetch_chunk(S->thread_lock, NULL, *res);
 			} else {
 				S->chunk = duckdb_fetch_chunk(*res);
 			}
 		} else {
 			if (S->next_chunk_index >= duckdb_result_chunk_count(*res)) {
 				S->chunk = NULL;
-			} else if (S->thread_lock) {
+			} else if (S->swoole_loaded && !EG(active_fiber)) {
 				S->chunk = pdo_duckdb_swoole_result_get_chunk(S->thread_lock, NULL, *res, S->next_chunk_index++);
-			} else if (S->fiber_lock) {
-				S->chunk = pdo_duckdb_fiber_result_get_chunk(S->fiber_lock, NULL, *res, S->next_chunk_index++);
+			} else if (S->thread_lock) {
+				S->chunk = pdo_duckdb_fiber_result_get_chunk(S->thread_lock, NULL, *res, S->next_chunk_index++);
 			} else {
 				S->chunk = duckdb_result_get_chunk(*res, S->next_chunk_index++);
 			}
