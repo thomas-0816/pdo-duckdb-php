@@ -64,7 +64,7 @@ Swoole\Coroutine\run(function() {
     echo 'done', PHP_EOL;
 });
 
-Swoole\Coroutine\run(function () use ($db) {
+Swoole\Coroutine\run(function () {
     $start = microtime(true);
     $fibers = [];
     $fibers[] = new Fiber(function () {
@@ -72,7 +72,6 @@ Swoole\Coroutine\run(function () use ($db) {
         $db->exec('SELECT sleep_ms(250)');
     });
     $fibers[0]->start();
-    $fibers = [];
     $fibers[] = new Fiber(function () {
         $db = new PDO('duckdb::memory:');
         $db->exec('SELECT sleep_ms(250)');
@@ -87,24 +86,59 @@ Swoole\Coroutine\run(function () use ($db) {
             }
         }
     } while ($pending);
-
-    echo microtime(true) - $start, PHP_EOL;
+    var_dump(microtime(true) - $start < 0.3);
 });
 
-/* Swoole coroutine and Fiber calls on one connection serialize. */
+Swoole\Coroutine\run(function () {
+    $wg = new Swoole\Coroutine\WaitGroup();
+    $wg->add();
+    Swoole\Coroutine::create(function () use ($wg) {
+        $start = microtime(true);
+        $fibers = [];
+        $fibers[] = new Fiber(function () {
+            $db = new PDO('duckdb::memory:');
+            $db->exec('SELECT sleep_ms(250)');
+        });
+        $fibers[0]->start();
+        $fibers[] = new Fiber(function () {
+            $db = new PDO('duckdb::memory:');
+            $db->exec('SELECT sleep_ms(250)');
+        });
+        $fibers[1]->start();
+        do {
+            $pending = false;
+            foreach ($fibers as $fiber) {
+                if ($fiber->isSuspended()) {
+                    $fiber->resume();
+                    $pending = true;
+                }
+            }
+        } while ($pending);
+        var_dump(microtime(true) - $start < 0.3);
+        $wg->done();
+    });
+    $wg->wait();
+});
+
+$start = microtime(true);
+$db = new PDO('duckdb::memory:');
 $fiber = new Fiber(function () use ($db) {
     $db->exec('SELECT sleep_ms(200)');
-    return $db->query('SELECT x FROM t')->fetchColumn();
 });
 $fiber->start();
-$coro = null;
-Swoole\Coroutine\run(function () use ($db, &$coro) {
-    $coro = $db->query('SELECT x FROM t')->fetchColumn();
+Swoole\Coroutine\run(function () use ($db) {
+    $wg = new Swoole\Coroutine\WaitGroup();
+    $wg->add();
+    Swoole\Coroutine::create(function () use ($wg, $db) {
+        $db->query('SELECT sleep_ms(200)')->fetchAll();
+        $wg->done();
+    });
+    $wg->wait();
 });
 while ($fiber->isSuspended()) {
     $fiber->resume();
 }
-var_dump($coro, $fiber->getReturn());
+var_dump(microtime(true) - $start > 0.4);
 
 ?>
 --EXPECTF--
@@ -113,3 +147,6 @@ var_dump($coro, $fiber->getReturn());
 slow
 42
 done
+bool(true)
+bool(true)
+bool(true)
