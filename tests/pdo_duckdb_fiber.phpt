@@ -38,7 +38,10 @@ do {
     }
 } while ($pending);
 var_dump(array_map(fn($fiber) => $fiber->getReturn(), $fibers));
-var_dump(microtime(true) - $start < 0.5);
+$time = microtime(true) - $start;
+if ($time > 0.3) {
+    var_dump($time);
+}
 
 $start = microtime(true);
 $fibers = [];
@@ -63,7 +66,10 @@ do {
 } while ($pending);
 echo count($fibers[0]->getReturn()), PHP_EOL;
 echo count($fibers[1]->getReturn()), PHP_EOL;
-var_dump(microtime(true) - $start < 0.8);
+$time = microtime(true) - $start;
+if ($time > 0.8) {
+    var_dump($time);
+}
 
 $db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_UNBUFFERED => true]);
 $fiber = new Fiber(function () use ($db) {
@@ -114,10 +120,8 @@ array(4) {
   [3]=>
   int(3)
 }
-bool(true)
 50
 50
-bool(true)
 array(3) {
   [0]=>
   int(0)
