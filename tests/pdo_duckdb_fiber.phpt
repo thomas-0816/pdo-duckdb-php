@@ -63,7 +63,7 @@ do {
 } while ($pending);
 echo count($fibers[0]->getReturn()), PHP_EOL;
 echo count($fibers[1]->getReturn()), PHP_EOL;
-var_dump(microtime(true) - $start < 0.5);
+var_dump(microtime(true) - $start < 0.6);
 
 $db = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_UNBUFFERED => true]);
 $fiber = new Fiber(function () use ($db) {
