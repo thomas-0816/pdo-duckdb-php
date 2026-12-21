@@ -302,9 +302,11 @@ static zend_long duckdb_handle_doer(pdo_dbh_t *dbh, const zend_string *sql)
 		state = duckdb_query(H->conn, ZSTR_VAL(prepared_sql), &result);
 	}
 	zend_string_release(prepared_sql);
-	if (state != DuckDBSuccess) {
-		const char *err = duckdb_result_error(&result);
-		zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "query error");
+	if (state != DuckDBSuccess || EG(exception)) {
+		if (!EG(exception)) {
+			const char *err = duckdb_result_error(&result);
+			zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "query error");
+		}
 		duckdb_destroy_result(&result);
 		return -1;
 	}
