@@ -240,6 +240,7 @@ static bool duckdb_handle_preparer(pdo_dbh_t *dbh, zend_string *sql, pdo_stmt_t 
 	stmt->driver_data = S;
 	S->stmt = NULL;
 	S->thread_lock = H->thread_lock;
+	S->swoole_loaded = H->swoole_loaded;
 	S->result_set = 0;
 	S->done = 0;
 	S->chunk = NULL;
