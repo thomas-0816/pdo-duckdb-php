@@ -81,13 +81,13 @@ void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 
 extern "C" {
 
-void *pdo_duckdb_fiber_lock_new(void)
+void *pdo_duckdb_thread_lock_new(void)
 {
 	std::mutex *lock = new (std::nothrow) std::mutex;
 	return lock;
 }
 
-void pdo_duckdb_fiber_lock_free(void *lock)
+void pdo_duckdb_thread_lock_free(void *lock)
 {
 	delete static_cast<std::mutex *>(lock);
 }
