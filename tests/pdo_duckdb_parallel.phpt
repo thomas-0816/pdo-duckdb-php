@@ -125,7 +125,7 @@ $futures = [
 $futures[0]->value();
 $futures[1]->value();
 $time = microtime(true) - $start;
-if ($time > 0.2 && empty(getenv('ASAN_OPTIONS'))) {
+if ($time > 0.2 && empty(getenv('ASAN_OPTIONS')) && empty(getenv('TSAN_OPTIONS'))) {
     var_dump($time);
 }
 
