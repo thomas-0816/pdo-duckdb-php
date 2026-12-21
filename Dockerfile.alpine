@@ -9,11 +9,15 @@ RUN <<EOF
     set -euxo pipefail
     apk update
     apk add --no-cache curl tzdata libstdc++
-    apk add --no-cache php82 php82-pdo php82-mbstring php82-iconv php82-openssl php82-phar --repository=http://dl-cdn.alpinelinux.org/alpine/edge/testing/
-    apk add --no-cache php83 php83-pdo php83-mbstring php83-iconv php83-openssl php83-phar
-    apk add --no-cache php84 php84-pdo php84-mbstring php84-iconv php84-openssl php84-phar
-    apk add --no-cache php85 php85-pdo php85-mbstring php85-iconv php85-openssl php85-phar
-    apk add --no-cache php86 php86-pdo php86-mbstring php86-iconv php86-openssl php86-phar --repository=http://dl-cdn.alpinelinux.org/alpine/edge/testing/
+    apk add --no-cache \
+        --repository=http://dl-cdn.alpinelinux.org/alpine/edge/main/ \
+        --repository=http://dl-cdn.alpinelinux.org/alpine/edge/community/ \
+        --repository=http://dl-cdn.alpinelinux.org/alpine/edge/testing/ \
+        php82 php82-pdo php82-mbstring php82-iconv php82-openssl php82-phar \
+        php83 php83-pdo php83-mbstring php83-iconv php83-openssl php83-phar \
+        php84 php84-pdo php84-mbstring php84-iconv php84-openssl php84-phar \
+        php85 php85-pdo php85-mbstring php85-iconv php85-openssl php85-phar \
+        php86 php86-pdo php86-mbstring php86-iconv php86-openssl php86-phar
     ln -s /usr/share/zoneinfo/Europe/Brussels /etc/localtime
     curl -fsSL -o /tmp/pie https://github.com/php/pie/releases/latest/download/pie.phar
     php82 /tmp/pie install --no-build-tools-check -v thomas-0816/pdo-duckdb-php:^2
