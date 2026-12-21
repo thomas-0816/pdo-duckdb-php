@@ -94,9 +94,8 @@ void pdo_duckdb_thread_lock_free(void *lock)
 
 duckdb_state pdo_duckdb_fiber_prepare(void *lock, duckdb_connection connection, const char *query, duckdb_prepared_statement *out_statement)
 {
-	static_cast<std::mutex *>(lock)->lock();
-	duckdb_state state = duckdb_prepare(connection, query, out_statement);
-	static_cast<std::mutex *>(lock)->unlock();
+	duckdb_state state = DuckDBError;
+	pdo_duckdb_fiber_run(lock, [&]() { state = duckdb_prepare(connection, query, out_statement); });
 	return state;
 }
 
