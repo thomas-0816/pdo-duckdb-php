@@ -741,7 +741,7 @@ do {
 foreach ($fibers as $fiber) {
     var_dump($fiber->getReturn());
 }
-# total 1s
+# total runtime 1s
 ```
 
 ## Security
@@ -910,7 +910,7 @@ $futures = [
 ];
 var_dump($futures[0]->value());
 var_dump($futures[1]->value());
-# total 1s
+# total runtime 1s
 ```
 
 ## Install with Swoole
