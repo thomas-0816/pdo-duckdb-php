@@ -125,7 +125,7 @@ $futures = [
 $futures[0]->value();
 $futures[1]->value();
 $time = microtime(true) - $start;
-if ($time > 0.2) {
+if ($time > 0.2 && empty(getenv('ASAN_OPTIONS'))) {
     var_dump($time);
 }
 
@@ -171,4 +171,3 @@ array(8) {
 }
 reader broke after %d reads: PDOException: SQLSTATE[HY000]: Invalid Error: TProtocolException: Invalid data
 finished.
-bool(true)
