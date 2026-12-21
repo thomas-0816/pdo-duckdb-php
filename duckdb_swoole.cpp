@@ -11,19 +11,16 @@
 
 #include "php.h"
 #include "php_pdo_duckdb.h"
-#include <atomic>
 #include <functional>
+#include <mutex>
 #include <new>
 
 #if defined(__GNUC__) || defined(__clang__)
-#include <sched.h>
-
 /* Weak declarations of the Swoole entry points. Weak references bind at
  * load time: if Swoole is loaded before this extension they resolve, and
  * stay NULL otherwise. */
 extern "C" {
 __attribute__((weak)) uint8_t swoole_coroutine_is_in(void);
-__attribute__((weak)) void swoole_coroutine_usleep(int usec);
 }
 
 /* The C++ symbol Swoole exports, declared weakly so the compiler generates
@@ -39,38 +36,41 @@ namespace {
 
 /* Run `fn` on Swoole's async thread pool while yielding the current coroutine,
  * or synchronously when Swoole is not available / not inside a coroutine.
- * The connection lock is held for the whole call. On MSVC Swoole support is
- * compiled out entirely, so run inline. */
+ * `lock` is the connection mutex shared with the Fiber path and must be
+ * held whenever DuckDB is used on the connection. Callers must not enter here
+ * with an active PHP Fiber. On MSVC Swoole support is compiled out entirely,
+ * so run inline. */
 void swoole_run(void *lock, const std::function<void()> &fn)
 {
+	std::mutex *thread_mutex = static_cast<std::mutex *>(lock);
+
 #if defined(__GNUC__) || defined(__clang__)
 	if (swoole_coroutine_is_in == NULL || swoole_coroutine_is_in() == 0) {
+		thread_mutex->lock();
 		fn();
+		thread_mutex->unlock();
 		return;
 	}
 
-	std::atomic_flag *busy = static_cast<std::atomic_flag *>(lock);
-	while (busy->test_and_set(std::memory_order_acquire)) {
-		/* Connection in use by another coroutine; yield instead of spinning. */
-		if (swoole_coroutine_usleep != NULL) {
-			swoole_coroutine_usleep(50);
-		} else {
-			sched_yield();
-		}
-	}
-
 	if (swoole::coroutine::async != NULL) {
-		swoole::coroutine::async(fn);
+		/* Lock the connection mutex on the worker itself so the Fiber path can
+		 * wait on it without depending on this coroutine being resumed. */
+		swoole::coroutine::async([&]() {
+			thread_mutex->lock();
+			fn();
+			thread_mutex->unlock();
+		});
 	} else {
 		/* Async entry point missing (e.g. Swoole loaded after this extension);
 		 * fall back to a synchronous call. */
+		thread_mutex->lock();
 		fn();
+		thread_mutex->unlock();
 	}
-
-	busy->clear(std::memory_order_release);
 #else
-	(void) lock;
+	thread_mutex->lock();
 	fn();
+	thread_mutex->unlock();
 #endif
 }
 
@@ -87,30 +87,6 @@ int pdo_duckdb_swoole_loaded(void)
 #else
 	return 0;
 #endif
-}
-
-/* Per-connection serialization lock for the Swoole async dispatch. Standard
- * C++ atomic busy flag. Returns NULL when Swoole is not loaded (or support is
- * compiled out), marking the connection as not Swoole-async capable. */
-void *pdo_duckdb_thread_lock_new(void)
-{
-#if defined(__GNUC__) || defined(__clang__)
-	if (swoole_coroutine_is_in == NULL) {
-		return NULL;
-	}
-	std::atomic_flag *lock = new (std::nothrow) std::atomic_flag;
-	if (lock) {
-		lock->clear(std::memory_order_relaxed);
-	}
-	return lock;
-#else
-	return NULL;
-#endif
-}
-
-void pdo_duckdb_thread_lock_free(void *lock)
-{
-	delete static_cast<std::atomic_flag *>(lock);
 }
 
 duckdb_state pdo_duckdb_swoole_get_or_create_from_cache(void *lock, duckdb_instance_cache instance_cache, const char *path, duckdb_database *out_database, duckdb_config config, char **out_error)
