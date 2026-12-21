@@ -83,6 +83,49 @@ if (microtime(true) >= $deadline) {
 }
 echo 'finished.', PHP_EOL;
 
+$start = microtime(true);
+$futures = [
+    parallel\run(function() {
+        for ($i = 0; $i < 2; $i++) {
+            $fibers[] = new Fiber(function () {
+                $db = new PDO('duckdb::memory:');
+                $db->exec('SELECT sleep_ms(150)');
+            });
+            $fibers[$i]->start();
+        }
+        do {
+            $pending = false;
+            foreach ($fibers as $fiber) {
+                if ($fiber->isSuspended()) {
+                    $fiber->resume();
+                    $pending = true;
+                }
+            }
+        } while ($pending);
+    }),
+    parallel\run(function() {
+        for ($i = 0; $i < 2; $i++) {
+            $fibers[] = new Fiber(function () {
+                $db = new PDO('duckdb::memory:');
+                $db->exec('SELECT sleep_ms(150)');
+            });
+            $fibers[$i]->start();
+        }
+        do {
+            $pending = false;
+            foreach ($fibers as $fiber) {
+                if ($fiber->isSuspended()) {
+                    $fiber->resume();
+                    $pending = true;
+                }
+            }
+        } while ($pending);
+    }),
+];
+$futures[0]->value();
+$futures[1]->value();
+var_dump(microtime(true) - $start < 0.2);
+
 ?>
 --EXPECTF--
 NULL
@@ -125,3 +168,4 @@ array(8) {
 }
 reader broke after %d reads: PDOException: SQLSTATE[HY000]: Invalid Error: TProtocolException: Invalid data
 finished.
+bool(true)
