@@ -68,12 +68,12 @@ Swoole\Coroutine\run(function () {
     $start = microtime(true);
     $fibers = [];
     $fibers[] = new Fiber(function () {
-        $db = new PDO('duckdb::memory:');
+        $db = new PDO('duckdb::memory:s1');
         $db->exec('SELECT sleep_ms(250)');
     });
     $fibers[0]->start();
     $fibers[] = new Fiber(function () {
-        $db = new PDO('duckdb::memory:');
+        $db = new PDO('duckdb::memory:s1');
         $db->exec('SELECT sleep_ms(250)');
     });
     $fibers[1]->start();
@@ -96,12 +96,12 @@ Swoole\Coroutine\run(function () {
         $start = microtime(true);
         $fibers = [];
         $fibers[] = new Fiber(function () {
-            $db = new PDO('duckdb::memory:');
+            $db = new PDO('duckdb::memory:s2');
             $db->exec('SELECT sleep_ms(250)');
         });
         $fibers[0]->start();
         $fibers[] = new Fiber(function () {
-            $db = new PDO('duckdb::memory:');
+            $db = new PDO('duckdb::memory:s2');
             $db->exec('SELECT sleep_ms(250)');
         });
         $fibers[1]->start();
