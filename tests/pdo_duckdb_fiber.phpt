@@ -118,7 +118,7 @@ $fibers = [];
 $db = new PDO('duckdb::memory:');
 for ($i = 0; $i < 16; $i++) {
     $fiber = new Fiber(function() use ($i, $db): array {
-        $statement = $db->prepare('select * from range(?, ?)');
+        $statement = $db->prepare('select * from range(?::int, ?::int)');
         $statement->execute([$i, 300_000 - ($i * 2)]);
         return $statement->fetchAll(PDO::FETCH_COLUMN);
     });
