@@ -37,13 +37,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
         env:
           phpts: ${{ matrix.thread-safety }}
-          update: true
       - name: Download DuckDB static libs for this os/arch
         shell: bash
         env:
@@ -91,6 +90,8 @@ jobs:
         run: |
           docker build --build-arg tag=${tag} -f Dockerfile.alpine_build -t pdo-duckdb-alpine-build .
           docker run --rm -w /pdo-duckdb-php/ pdo-duckdb-alpine-build /bin/sh -c 'tar -cf - *.zip' | tar -xvf -
+          docker build --build-arg tag=${tag} -f Dockerfile.alpine_zts_build -t pdo-duckdb-alpine-zts-build .
+          docker run --rm pdo-duckdb-alpine-zts-build /bin/sh -c 'tar -cf - *.zip' | tar -xvf -
           ls -l *.zip
           gh release upload "$tag" *.zip --clobber
 
@@ -159,12 +160,14 @@ jobs:
           gh release upload "$Env:tag" "$out" --clobber
 
   clamav:
-    name: "Docker: clamAV"
+    name: "Docker: clamAV and attest release assets"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [linux_macos, windows, linux_alpine]
     permissions:
-      contents: read # download release assets
+      contents: read # download the release assets
+      id-token: write # sign build provenance attestations
+      attestations: write # store build provenance attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -177,6 +180,10 @@ jobs:
           gh release download "$tag" -p "*" -D . -R "$GITHUB_REPOSITORY"
           ls -lisah
           docker run --rm --entrypoint sh -v $(pwd):/app clamav/clamav:latest /app/clamdscan.sh
+      - name: Attest release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'php_pdo_duckdb-*.zip'
 
   publish:
     name: "Publish: packagist"
