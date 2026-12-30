@@ -113,6 +113,33 @@ for ($i = 0; $i < 8; $i++) {
     $fibers[] = $fiber;
 }
 
+ini_set('memory_limit', '256M');
+$fibers = [];
+$db = new PDO('duckdb::memory:');
+for ($i = 0; $i < 16; $i++) {
+    $fiber = new Fiber(function() use ($i, $db): array {
+        $statement = $db->prepare('select * from range(?, ?)');
+        $statement->execute([$i, 300_000 - ($i * 2)]);
+        return $statement->fetchAll(PDO::FETCH_COLUMN);
+    });
+    $fiber->start();
+    $fibers[] = $fiber;
+}
+do {
+    $pending = false;
+    foreach ($fibers as $fiber) {
+        if ($fiber->isSuspended()) {
+            $fiber->resume();
+            $pending = true;
+        }
+    }
+} while ($pending);
+foreach ($fibers as $i => $fiber) {
+    if ($fiber->getReturn() !== range($i, 300_000 - 1 - ($i * 2))) {
+        echo 'Error';
+    }
+}
+
 ?>
 --EXPECT--
 bool(true)
