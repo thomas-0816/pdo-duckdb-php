@@ -1193,7 +1193,7 @@ bool(true)
 int(42)
 bool(true)
 int(42)
-object(Person)#9 (3) {
+object(Person)#%d (3) {
   ["name"]=>
   string(3) "foo"
   ["numbers"]=>
