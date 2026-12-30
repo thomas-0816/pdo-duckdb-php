@@ -14,50 +14,6 @@
 #include "ext/json/php_json.h"
 #include "Zend/zend_smart_str.h"
 
-/* Helper: fetch the next data chunk (handles both streaming and non-streaming) */
-static inline int fetch_next_chunk(pdo_duckdb_stmt *S)
-{
-	duckdb_result *res = &S->result;
-
-	/* Accumulate total rows consumed before replacing the current chunk */
-	if (S->chunk) {
-		S->total_rows += S->chunk_size;
-		duckdb_destroy_data_chunk(&S->chunk);
-		S->chunk = NULL;
-	}
-
-	if (S->is_streaming) {
-		if (S->thread_lock) {
-			S->chunk = pdo_duckdb_swoole_fetch_chunk(S->thread_lock, NULL, *res);
-		} else {
-			S->chunk = duckdb_fetch_chunk(*res);
-		}
-	} else {
-		if (S->next_chunk_index >= duckdb_result_chunk_count(*res)) {
-			S->chunk = NULL;
-		} else if (S->thread_lock) {
-			S->chunk = pdo_duckdb_swoole_result_get_chunk(S->thread_lock, NULL, *res, S->next_chunk_index++);
-		} else {
-			S->chunk = duckdb_result_get_chunk(*res, S->next_chunk_index++);
-		}
-	}
-
-	if (S->chunk == NULL) {
-		const char *err = duckdb_result_error(res);
-		if (err) {
-			zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err);
-		}
-		S->chunk_size = 0;
-		S->chunk_idx = 0;
-		S->done = 1;
-		return 0;
-	}
-
-	S->chunk_size = duckdb_data_chunk_get_size(S->chunk);
-	S->chunk_idx = 0;
-	return 1;
-}
-
 /* ---------------- statement execute ---------------- */
 static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 {
@@ -76,22 +32,54 @@ static int duckdb_stmt_execute(pdo_stmt_t *stmt)
 	}
 
 	duckdb_state state;
+	if (stmt->supports_placeholders == PDO_PLACEHOLDER_NONE) {
+		/* Emulated prepare: PDO core expanded the bound parameters into
+		   stmt->active_query_string, so prepare and execute that SQL. */
+		if (H->swoole_loaded && !EG(active_fiber)) {
+			state = pdo_duckdb_swoole_prepare(H->thread_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
+		} else if (H->thread_lock) {
+			state = pdo_duckdb_fiber_prepare(H->thread_lock, H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
+		} else {
+			state = duckdb_prepare(H->conn, ZSTR_VAL(stmt->active_query_string), &S->stmt);
+		}
+
+		if (state != DuckDBSuccess || EG(exception)) {
+			if (!EG(exception)) {
+				const char *err = S->stmt ? duckdb_prepare_error(S->stmt) : NULL;
+				zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "prepare error");
+			}
+			if (S->stmt) {
+				duckdb_destroy_prepare(&S->stmt);
+			}
+			return 0;
+		}
+	}
+
 	if (H->unbuffered) {
-		if (H->thread_lock) {
+		if (H->swoole_loaded && !EG(active_fiber)) {
 			state = pdo_duckdb_swoole_execute_prepared_streaming(H->thread_lock, H->conn, S->stmt, &S->result);
+		} else if (H->thread_lock) {
+			state = pdo_duckdb_fiber_execute_prepared_streaming(H->thread_lock, H->conn, S->stmt, &S->result);
 		} else {
 			state = duckdb_execute_prepared_streaming(S->stmt, &S->result);
 		}
 	} else {
-		if (H->thread_lock) {
+		if (H->swoole_loaded && !EG(active_fiber)) {
 			state = pdo_duckdb_swoole_execute_prepared(H->thread_lock, H->conn, S->stmt, &S->result);
+		} else if (H->thread_lock) {
+			state = pdo_duckdb_fiber_execute_prepared(H->thread_lock, H->conn, S->stmt, &S->result);
 		} else {
 			state = duckdb_execute_prepared(S->stmt, &S->result);
 		}
 	}
-	if (state != DuckDBSuccess) {
+	if (stmt->supports_placeholders == PDO_PLACEHOLDER_NONE && S->stmt) {
+		duckdb_destroy_prepare(&S->stmt);
+	}
+	if (state != DuckDBSuccess || EG(exception)) {
+		if (!EG(exception)) {
 		const char *err = duckdb_result_error(&S->result);
 		zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err ? err : "execute error");
+		}
 		duckdb_destroy_result(&S->result);
 		return 0;
 	}
@@ -546,7 +534,6 @@ static int duckdb_stmt_get_col(pdo_stmt_t *stmt, int colno, zval *result, enum p
 	return 1;
 }
 
-/* ---------------- statement fetch (single row) ---------------- */
 static int duckdb_stmt_fetch(pdo_stmt_t *stmt, enum pdo_fetch_orientation ori, zend_long offset)
 {
 	(void) ori;
@@ -562,15 +549,53 @@ static int duckdb_stmt_fetch(pdo_stmt_t *stmt, enum pdo_fetch_orientation ori, z
 
 	/* If the current chunk is exhausted, try to load the next one */
 	if (S->chunk == NULL || S->chunk_idx >= S->chunk_size) {
-		if (!fetch_next_chunk(S)) {
+		duckdb_result *res = &S->result;
+
+		/* Accumulate total rows consumed before replacing the current chunk */
+		if (S->chunk) {
+			S->total_rows += S->chunk_size;
+			duckdb_destroy_data_chunk(&S->chunk);
+			S->chunk = NULL;
+		}
+
+		if (S->is_streaming) {
+			if (S->swoole_loaded && !EG(active_fiber)) {
+				S->chunk = pdo_duckdb_swoole_fetch_chunk(S->thread_lock, NULL, *res);
+			} else if (S->thread_lock) {
+				S->chunk = pdo_duckdb_fiber_fetch_chunk(S->thread_lock, NULL, *res);
+			} else {
+				S->chunk = duckdb_fetch_chunk(*res);
+			}
+		} else {
+			if (S->next_chunk_index >= duckdb_result_chunk_count(*res)) {
+				S->chunk = NULL;
+			} else if (S->swoole_loaded && !EG(active_fiber)) {
+				S->chunk = pdo_duckdb_swoole_result_get_chunk(S->thread_lock, NULL, *res, S->next_chunk_index++);
+			} else if (S->thread_lock) {
+				S->chunk = pdo_duckdb_fiber_result_get_chunk(S->thread_lock, NULL, *res, S->next_chunk_index++);
+			} else {
+				S->chunk = duckdb_result_get_chunk(*res, S->next_chunk_index++);
+			}
+		}
+
+		if (S->chunk == NULL) {
+			const char *err = duckdb_result_error(res);
+			if (err) {
+				zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: %s", err);
+			}
+			S->chunk_size = 0;
+			S->chunk_idx = 0;
+			S->done = 1;
 			return 0;   /* no more rows */
 		}
+
+		S->chunk_size = duckdb_data_chunk_get_size(S->chunk);
+		S->chunk_idx = 0;
 	}
 
 	return 1;
 }
 
-/* ---------------- describe column (called by PDO after execute) ---------------- */
 static int duckdb_stmt_describe_col(pdo_stmt_t *stmt, int colno)
 {
 	pdo_duckdb_stmt *S = (pdo_duckdb_stmt *) stmt->driver_data;
@@ -583,7 +608,6 @@ static int duckdb_stmt_describe_col(pdo_stmt_t *stmt, int colno)
 	return 1;
 }
 
-/* ---------------- get column meta ---------------- */
 static int duckdb_stmt_get_col_meta(pdo_stmt_t *stmt, zend_long colno, zval *return_value)
 {
 	pdo_duckdb_stmt *S = (pdo_duckdb_stmt *) stmt->driver_data;
@@ -618,46 +642,168 @@ static int duckdb_stmt_get_col_meta(pdo_stmt_t *stmt, zend_long colno, zval *ret
 	duckdb_free(alias);
 
 	switch ((unsigned) type) {
-		case DUCKDB_TYPE_INVALID: type_str = (decl_str && strcmp(decl_str, "TYPE") == 0) ? "type" : "unknown"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_BOOLEAN: type_str = "boolean"; pdo_type = PDO_PARAM_BOOL; break;
-		case DUCKDB_TYPE_TINYINT: type_str = "tinyint"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_SMALLINT: type_str = "smallint"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_INTEGER: type_str = "integer"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_BIGINT: type_str = "bigint"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_UTINYINT: type_str = "utinyint"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_USMALLINT: type_str = "usmallint"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_UINTEGER: type_str = "uinteger"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_UBIGINT: type_str = "ubigint"; pdo_type = PDO_PARAM_INT; break;
-		case DUCKDB_TYPE_HUGEINT: type_str = "hugeint"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_UHUGEINT: type_str = "uhugeint"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_FLOAT: type_str = "float"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_DOUBLE: type_str = "double"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_DECIMAL: type_str = "decimal"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_BLOB: type_str = "blob"; pdo_type = PDO_PARAM_LOB; break;
-		case DUCKDB_TYPE_DATE: type_str = "date"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIME: type_str = "time"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIME_TZ: type_str = "timetz"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIME_NS: type_str = "time_ns"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIMESTAMP: type_str = "timestamp"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIMESTAMP_S: type_str = "timestamp_s"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIMESTAMP_MS: type_str = "timestamp_ms"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIMESTAMP_NS: type_str = "timestamp_ns"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIMESTAMP_TZ: type_str = "timestamptz"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_TIMESTAMP_TZ_NS: type_str = "timestamptz_ns"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_LIST: type_str = "list"; pdo_type = PDO_PARAM_LOB; break;
-		case DUCKDB_TYPE_STRUCT: type_str = "struct"; pdo_type = PDO_PARAM_LOB; break;
-		case DUCKDB_TYPE_MAP: type_str = "map"; pdo_type = PDO_PARAM_LOB; break;
-		case DUCKDB_TYPE_ENUM: type_str = "enum"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_UNION: type_str = "union"; pdo_type = PDO_PARAM_LOB; break;
-		case DUCKDB_TYPE_UUID: type_str = "uuid"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_INTERVAL: type_str = "interval"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_VARIANT: type_str = "json"; pdo_type = PDO_PARAM_LOB; break;
-		case DUCKDB_TYPE_BIT: type_str = "bit"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_GEOMETRY: type_str = "geometry"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_BIGNUM: type_str = "bignum"; pdo_type = PDO_PARAM_STR; break;
-		case DUCKDB_TYPE_SQLNULL: type_str = "null"; pdo_type = PDO_PARAM_NULL; break;
-		case DUCKDB_TYPE_VARCHAR: type_str = "varchar"; pdo_type = PDO_PARAM_STR; break;
-		default: type_str = "unknown"; pdo_type = PDO_PARAM_STR; break;
+		case DUCKDB_TYPE_INVALID:
+			/* DuckDB's TYPE (the type of types) has no duckdb_type enum
+			 * value in the C API and is reported as DUCKDB_TYPE_INVALID. */
+			type_str = (decl_str && strcmp(decl_str, "TYPE") == 0) ? "type" : "unknown";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_BOOLEAN:
+			type_str = "boolean";
+			pdo_type = PDO_PARAM_BOOL;
+			break;
+		case DUCKDB_TYPE_TINYINT:
+			type_str = "tinyint";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_SMALLINT:
+			type_str = "smallint";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_INTEGER:
+			type_str = "integer";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_BIGINT:
+			type_str = "bigint";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_UTINYINT:
+			type_str = "utinyint";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_USMALLINT:
+			type_str = "usmallint";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_UINTEGER:
+			type_str = "uinteger";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_UBIGINT:
+			type_str = "ubigint";
+			pdo_type = PDO_PARAM_INT;
+			break;
+		case DUCKDB_TYPE_HUGEINT:
+			type_str = "hugeint";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_UHUGEINT:
+			type_str = "uhugeint";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_FLOAT:
+			type_str = "float";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_DOUBLE:
+			type_str = "double";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_DECIMAL:
+			type_str = "decimal";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_BLOB:
+			type_str = "blob";
+			pdo_type = PDO_PARAM_LOB;
+			break;
+		case DUCKDB_TYPE_DATE:
+			type_str = "date";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIME:
+			type_str = "time";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIME_TZ:
+			type_str = "timetz";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIME_NS:
+			type_str = "time_ns";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIMESTAMP:
+			type_str = "timestamp";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIMESTAMP_S:
+			type_str = "timestamp_s";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIMESTAMP_MS:
+			type_str = "timestamp_ms";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIMESTAMP_NS:
+			type_str = "timestamp_ns";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIMESTAMP_TZ:
+			type_str = "timestamptz";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_TIMESTAMP_TZ_NS:
+			type_str = "timestamptz_ns";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_LIST:
+			type_str = "list";
+			pdo_type = PDO_PARAM_LOB;
+			break;
+		case DUCKDB_TYPE_STRUCT:
+			type_str = "struct";
+			pdo_type = PDO_PARAM_LOB;
+			break;
+		case DUCKDB_TYPE_MAP:
+			type_str = "map";
+			pdo_type = PDO_PARAM_LOB;
+			break;
+		case DUCKDB_TYPE_ENUM:
+			type_str = "enum";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_UNION:
+			type_str = "union";
+			pdo_type = PDO_PARAM_LOB;
+			break;
+		case DUCKDB_TYPE_UUID:
+			type_str = "uuid";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_INTERVAL:
+			type_str = "interval";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_VARIANT:
+			type_str = "json";
+			pdo_type = PDO_PARAM_LOB;
+			break;
+		case DUCKDB_TYPE_BIT:
+			type_str = "bit";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_GEOMETRY:
+			type_str = "geometry";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_BIGNUM:
+			type_str = "bignum";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		case DUCKDB_TYPE_SQLNULL:
+			type_str = "null";
+			pdo_type = PDO_PARAM_NULL;
+			break;
+		case DUCKDB_TYPE_VARCHAR:
+			type_str = "varchar";
+			pdo_type = PDO_PARAM_STR;
+			break;
+		default:
+			type_str = "unknown";
+			pdo_type = PDO_PARAM_STR;
+			break;
 	}
 
 	add_assoc_string(return_value, "native_type", (char *)type_str);
@@ -824,7 +970,6 @@ static int duckdb_stmt_dtor(pdo_stmt_t *stmt)
 	return 1;
 }
 
-/* ---------------- statement method table ---------------- */
 struct pdo_stmt_methods duckdb_stmt_methods = {
 	duckdb_stmt_dtor,             /* dtor */
 	duckdb_stmt_execute,          /* executer */
