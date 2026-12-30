@@ -714,7 +714,7 @@ FROM '/tmp/test.parquet';
 /* Run Time (s): real 0.170 user 0.616465 sys 0.051658 */
 ```
 
-## Concurrent/Parallel Queries with Fibers
+## Concurrent/Parallel Queries with Fibers (nts & zts)
 
 ```php
 $fibers = [];
