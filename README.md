@@ -2,24 +2,25 @@
 
 <img width="500" height="273" alt="logo" src="logo.jpg?3" />
 
-DuckDB is an embedded SQL database designed for high-performance analytics (OLAP).
+DuckDB is an embedded SQL database engine designed for high-performance analytics (OLAP).
 
 `pdo_duckdb` is a native DuckDB database driver for the PHP Data Objects (PDO) interface.\
 As a native PHP extension, it is implemented in C/C++ and does not require PHP FFI or preloading.\
 Compared to FFI, pdo_duckdb offers much more performance and lower latency by processing query results and type conversions in C/C++.
-It is also thread safe and fully tested with FrankenPHP (PHP-ZTS) and Swoole.\
-The release packages contain pre-compiled binaries for all supported platforms and DuckDB is directly included.
+It is also thread safe and fully tested with FrankenPHP (PHP-ZTS), Swoole, Parallel and Fibers.
+
+The release packages contain pre-compiled binaries for all supported platforms and DuckDB is directly included.\
 DuckDB extensions work the same way as they do in DuckDB CLI.
 
 This extension supports all DuckDB types: Text, Numeric, Date, Time, Interval, JSON, Array, Struct, Map, List, Tuple, Enum, Variant, Geometry, Union, Bitstring, Blob and Boolean.
 
-Supported PHP versions (nts & zts): 8.2 8.3 8.4 8.5 8.6
+Supported PHP versions (nts & zts): 8.2, 8.3, 8.4, 8.5, 8.6
 
-Supported operating systems: Ubuntu 22+, Debian 12+, Fedora 42+, openSUSE 16+, AmazonLinux, Arch, Alma, Rocky, Alpine, Wolfi OS, Windows Server 2022/2025, macOS 15+
+Supported operating systems: Ubuntu 22+, Debian 12+, Fedora 42+, openSUSE 16+, AmazonLinux, Arch, Alma 10+, Rocky 10+, Rhel 10+, Alpine, Wolfi OS, Windows Server 2022/2025, macOS 15+
 
 Supported CPU architectures: x86_64/amd64 for Linux and Windows (AVX2-compatible), aarch64/arm64 for Linux and MacOS
 
-Supported SAPIs: php-cli, php-fpm, mod_php, FrankenPHP, TrueAsync, Swoole
+Supported SAPIs and async: php-cli, php-fpm, mod_php, FrankenPHP, TrueAsync, Swoole, parallel
 
 Support end: macOS 14 (August 2026), PHP 8.2 (January 2027), Ubuntu 22.04 (April 2027), Debian 12 (April 2027)
 
@@ -46,9 +47,9 @@ php -d extension=pdo_duckdb some_script.php
 ## Install and setup with 🧟 [FrankenPHP](https://frankenphp.dev/) (Debian/Ubuntu)
 
 ```bash
-sudo curl -s https://pkg.henderkes.com/api/packages/85/debian/repository.key -o /etc/apt/keyrings/static-php85.asc
-echo "deb [signed-by=/etc/apt/keyrings/static-php85.asc] https://pkg.henderkes.com/api/packages/85/debian php-zts main" | \
-    sudo tee -a /etc/apt/sources.list.d/static-php85.list
+sudo curl -s https://pkg.henderkes.com/api/packages/86/debian/repository.key -o /etc/apt/keyrings/static-php86.asc
+echo "deb [signed-by=/etc/apt/keyrings/static-php86.asc] https://pkg.henderkes.com/api/packages/86/debian php-zts main" | \
+    sudo tee -a /etc/apt/sources.list.d/static-php86.list
 sudo apt-get update
 sudo apt-get install php-zts-cli php-zts-pdo frankenphp pie-zts
 sudo pie-zts install thomas-0816/pdo-duckdb-php
@@ -60,7 +61,7 @@ frankenphp php-cli -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as
 ## Install and setup with Docker
 
 ```
-FROM php:8.5-cli
+FROM php:8.6-cli
 RUN <<EOF
     apt-get -y update && apt-get -y --no-install-recommends install unzip
     curl -fsSL -o /tmp/pie https://github.com/php/pie/releases/latest/download/pie.phar
@@ -651,6 +652,36 @@ FROM '/tmp/test.parquet';
 /* Run Time (s): real 0.170 user 0.616465 sys 0.051658 */
 ```
 
+## Concurrent/Parallel Queries with Fibers (nts & zts)
+
+```php
+$fibers = [];
+for ($i = 0; $i < 8; $i++) {
+    $fiber = new Fiber(function() use ($i): int {
+        $db = new PDO('duckdb::memory:'); // DuckDB: 1 connection per query
+        $db->exec('select sleep_ms(1000)'); // executed in worker thread
+        return $i;
+    });
+    $fiber->start();
+    $fibers[] = $fiber;
+}
+
+do {
+    $pending = false;
+    foreach ($fibers as $fiber) {
+        if ($fiber->isSuspended()) {
+            $fiber->resume();
+            $pending = true;
+        }
+    }
+} while ($pending);
+
+foreach ($fibers as $fiber) {
+    var_dump($fiber->getReturn());
+}
+# total runtime 1s
+```
+
 ## Security
 
 Use SQL `SET variable = value;` or put the settings inside the PDO::DUCKDB_ATTR_CONFIG connection [options array](#usage-examples):
@@ -718,7 +749,7 @@ make
 NO_INTERACTION=1 TEST_PHP_ARGS="--show-diff --show-clean -q" make test
 
 sudo make install
-sudo sh -c 'echo "extension=pdo_duckdb.so" > /etc/php/8.5/mods-available/pdo_duckdb.ini'
+sudo sh -c 'echo "extension=pdo_duckdb.so" > /etc/php/8.6/mods-available/pdo_duckdb.ini'
 sudo phpenmod pdo_duckdb
 
 php -m | grep duckdb
@@ -764,6 +795,8 @@ php -r 'print_r((new PDO("duckdb::memory:"))->query("SELECT 42 as n")->fetch(PDO
 php test_swoole.php
 ```
 
+Learn more about [Swoole](https://www.swoole.com).
+
 ## Swoole example
 
 ```php
@@ -771,20 +804,23 @@ ini_set('swoole.aio_thread_num', 8); // default: max. number of CPU cores
 // server workers: $server->set(['worker_num' => 8]);
 $start = microtime(true);
 Swoole\Coroutine\run(function() {
+    $results = [];
     $waitGroup = new Swoole\Coroutine\WaitGroup();
     for ($i = 0; $i < 8; $i++) {
-        Swoole\Coroutine::create(function () use ($waitGroup) {
-            $waitGroup->add();
+        $waitGroup->add();
+        Swoole\Coroutine::create(function () use ($waitGroup, $i, &$results) {
             $pdo = new PDO('duckdb::memory:');
             // $pdo = new PDO('duckdb:/tmp/test.db', null, null, [
             //     PDO::DUCKDB_ATTR_CONFIG => ['access_mode' => 'read_only']]); # SWOOLE_PROCESS
             // $pdo = new PDO('duckdb:/tmp/test.db'); # SWOOLE_THREAD
             $pdo->exec('select sleep_ms(1000)');
+            $results[] = $i;
             echo '.';
             $waitGroup->done();
         });
     }
     $waitGroup->wait(10);
+    print_r($results);
 });
 echo microtime(true) - $start, PHP_EOL; // 1 second
 ```
@@ -804,8 +840,8 @@ Swoole\Coroutine\run(function() {
   $sql = "ATTACH 'quack:127.0.0.1:9494' AS remote (TOKEN 'secret'); USE remote;";
   $waitGroup = new Swoole\Coroutine\WaitGroup();
   for ($i = 0; $i < 8; $i++) {
+    $waitGroup->add();
     Swoole\Coroutine::create(function () use ($waitGroup, $sql) {
-      $waitGroup->add();
       $client = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_INIT_COMMAND => $sql]);
       $client->exec("INSERT INTO table1 VALUES ('foo', 'bar')");
       $waitGroup->done();
@@ -815,7 +851,7 @@ Swoole\Coroutine\run(function() {
 });
 ```
 
-[Learn more](https://duckdb.org/docs/current/connect/concurrency) about concurrency in DuckDB.
+Learn more about [concurrency in DuckDB](https://duckdb.org/docs/current/connect/concurrency).
 
 ## Compile with PHP TrueAsync
 
@@ -824,6 +860,31 @@ docker build --no-cache -f Dockerfile.trueasync2 -t pdo_duckdb_trueasync2 .
 docker run --rm pdo_duckdb_trueasync2 php -m
 docker run --rm -v $(pwd):/app pdo_duckdb_trueasync2 php /app/test_trueasync.php
 ```
+
+## Backup and Restore
+
+Backup as .duckdb file:
+
+```php
+$db = new PDO('duckdb:/tmp/my_database.duckdb');
+$db->exec("ATTACH '/tmp/backup.duckdb' AS backup");
+$db->exec('COPY FROM DATABASE my_database TO backup');
+$db->exec('DETACH backup');
+```
+
+Backup and restore as SQL + Parquet:
+
+```php
+$db = new PDO('duckdb:/tmp/my_database.duckdb');
+$db->exec('CREATE TABLE t1 AS FROM generate_series(1000)');
+$db->exec("EXPORT DATABASE '/tmp/backup/' (FORMAT parquet, COMPRESSION zstd)");
+
+$restore = new PDO('duckdb:/tmp/my_database_restore.duckdb');
+$restore->exec("IMPORT DATABASE '/tmp/backup/'");
+var_dump($restore->query('SELECT count(*) from t1')->fetchColumn());
+```
+
+Learn more about [export and import statements](https://duckdb.org/docs/current/sql/statements/export).
 
 ## Features not implemented
 
@@ -862,9 +923,9 @@ DuckDB normally runs good with 1-4 GB RAM and 2-4 CPU cores.
 
 For logs you normally achieve compression rates of 50-100x.
 
-> Who is maintaining DuckDB?
+> Who is owning DuckDB?
 
-The DuckDB project is owned and maintained by the [DuckDB Foundation](https://duckdb.foundation), a non-profit organization from Amsterdam.
+The DuckDB project is owned by the [DuckDB Foundation](https://duckdb.foundation), a non-profit organization from Amsterdam.
 
 > Can I get support for DuckDB?
 
@@ -890,20 +951,31 @@ php -d extension=$(pwd)/modules/pdo_duckdb.so test.php
 
 php run-tests.php --show-diff --show-clean -q
 php-zts run-tests.php --show-diff --show-clean -q
+
+# vulnerability, secret, misconfiguration and license scanning
+trivy fs --scanners vuln,secret,misconfig,license --exit-code 1 .
 ```
 
-## Laravel, Symfony
+## Symfony, Laravel, Quack
 
-- [Laravel Eloquent driver for DuckDB](https://github.com/thomas-0816/laravel-duckdb)
 - [Doctrine DBAL for DuckDB](https://github.com/thomas-0816/doctrine-dbal-duckdb)
+- [Laravel Eloquent driver for DuckDB](https://github.com/thomas-0816/laravel-duckdb)
+- [(Pure) PHP client for DuckDB Quack Remote Protocol](https://github.com/thomas-0816/duckdb-quack-protocol-php)
 
 ## DuckDB Resources
 
+- [Ducks in a Column (Advanced DuckDB SQL)](https://duckdb.org/2026/11/10/ducks-in-a-column)
+- [DuckDB Friendly SQL](https://duckdb.org/docs/current/sql/dialect/friendly_sql)
 - [DuckDB documentation](https://duckdb.org/docs/current/)
 - [DuckDB engineering blog](https://duckdb.org/news/)
 - [Awesome DuckDB](https://github.com/davidgasquez/awesome-duckdb)
 - [DuckDB books](https://duckdb.org/library/?type=book)
 - [DuckDB talks](https://duckdb.org/library/?type=talk)
+
+## Useful articles
+
+- Free Disk Space Reclaiming: <https://duckdblab.org/en/post/duckdb-vacuum-reclaim-space/>
+- Materialized Views Reimagined: <https://duckdblab.org/en/post/duckdb-ctas-parquet-data-product-backend/>
 
 ## AI Disclosure
 
