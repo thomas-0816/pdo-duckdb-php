@@ -28,7 +28,7 @@ case "$host_os" in
     ;;
 esac
 
-PHP_NEW_EXTENSION(pdo_duckdb, pdo_duckdb.c duckdb_driver.c duckdb_statement.c duckdb_stubs.cpp duckdb_extension_stub.cpp duckdb_swoole.cpp duckdb_backtrace_stub.cpp,
+PHP_NEW_EXTENSION(pdo_duckdb, pdo_duckdb.c duckdb_driver.c duckdb_statement.c duckdb_stubs.cpp duckdb_extension_stub.cpp duckdb_swoole.cpp duckdb_fiber.cpp duckdb_backtrace_stub.cpp,
     $ext_shared,, -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 $PDO_DUCKDB_ARCH_FLAGS -g0, 1)
 
 PHP_ADD_EXTENSION_DEP(pdo_duckdb, pdo)
