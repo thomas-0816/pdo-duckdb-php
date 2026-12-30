@@ -24,8 +24,7 @@ int duckdb_handle_factory(pdo_dbh_t *dbh, zval *driver_options);
 /* Driver definition */
 static pdo_driver_t pdo_duckdb_driver = {
 	PDO_DRIVER_HEADER(duckdb),
-	duckdb_handle_factory
-};
+	duckdb_handle_factory};
 
 /* Process-wide DuckDB instance cache — see php_pdo_duckdb.h */
 duckdb_instance_cache pdo_duckdb_instance_cache = NULL;
@@ -74,6 +73,8 @@ static void pdo_duckdb_stmt_execute_override(INTERNAL_FUNCTION_PARAMETERS)
 						zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: could not encode parameter %d as JSON", position);
 						RETURN_THROWS();
 					}
+				} else if (Z_TYPE_P(entry) == IS_FALSE) {
+					ZVAL_STRING(entry, "0");
 				}
 			}
 			ZEND_HASH_FOREACH_END();
@@ -121,6 +122,8 @@ static void pdo_duckdb_stmt_bind_value_override(INTERNAL_FUNCTION_PARAMETERS)
 				zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: could not encode parameter as JSON");
 				RETURN_THROWS();
 			}
+		} else if (Z_TYPE_P(value) == IS_FALSE) {
+			ZVAL_STRING(value, "0");
 		}
 	}
 
@@ -155,6 +158,8 @@ static void pdo_duckdb_stmt_bind_param_override(INTERNAL_FUNCTION_PARAMETERS)
 				zend_throw_exception_ex(php_pdo_get_exception(), 0, "SQLSTATE[HY000]: could not encode parameter as JSON");
 				RETURN_THROWS();
 			}
+		} else if (Z_TYPE_P(ref) == IS_FALSE) {
+			ZVAL_STRING(ref, "0");
 		}
 	}
 
@@ -230,6 +235,7 @@ PHP_RINIT_FUNCTION(pdo_duckdb)
 {
 	(void) type;
 	(void) module_number;
+	ZEND_TSRMLS_CACHE_UPDATE();
 	return SUCCESS;
 }
 /* }}} */
@@ -269,6 +275,15 @@ PHP_MINFO_FUNCTION(pdo_duckdb)
 		php_info_print_table_row(2, "Swoole", "no");
 	}
 	php_info_print_table_end();
+}
+/* }}} */
+
+/* {{{ pdo_duckdb_fiber_active */
+/* Return the active fiber from C code so C++ files avoid referencing EG()
+ * directly (which would import _tsrm_ls_cache with C++ linkage on ZTS). */
+void *pdo_duckdb_fiber_active(void)
+{
+	return EG(active_fiber);
 }
 /* }}} */
 

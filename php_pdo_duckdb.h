@@ -2,7 +2,7 @@
 #define PHP_PDO_DUCKDB_INT_H
 
 /* Version information */
-#define PHP_PDO_DUCKDB_VERSION "1.5.6.10"
+#define PHP_PDO_DUCKDB_VERSION "1.5.6.11"
 
 PHPAPI extern zend_module_entry pdo_duckdb_module_entry;
 #define phpext_pdo_duckdb_ptr &pdo_duckdb_module_entry
@@ -49,7 +49,9 @@ typedef struct _pdo_duckdb_db_handle {
 	char               error_msg[256];    /* last error message */
 	int                auto_commit;       /* PDO::ATTR_AUTOCOMMIT */
 	int                unbuffered;        /* PDO::DUCKDB_ATTR_UNBUFFERED */
-	void              *thread_lock;       /* per-connection async serialization lock */
+	int emulate_prepares;    /* PDO::ATTR_EMULATE_PREPARES */
+	void *thread_lock;       /* per-connection mutex for async/Fiber offload */
+	int swoole_loaded;       /* TRUE if Swoole was loaded before this extension */
 } pdo_duckdb_db_handle;
 
 /* Statement data – one per PDOStatement handle */
@@ -65,6 +67,7 @@ typedef struct _pdo_duckdb_stmt {
 	idx_t                     next_chunk_index; /* for non‑streaming results, index of next chunk */
 	idx_t                     total_rows;       /* total rows consumed from previous chunks */
 	void                     *thread_lock;      /* per-connection async serialization lock */
+	int                       swoole_loaded;    /* TRUE if Swoole was loaded before this extension */
 } pdo_duckdb_stmt;
 
 /* Helpers implemented in duckdb_stubs.cpp */
@@ -86,8 +89,6 @@ extern "C" {
  * weak (no link-time dependency); weak references bind at load time, so Swoole
  * must load before this extension or calls run synchronously. */
 int pdo_duckdb_swoole_loaded(void);              /* 1 iff Swoole loaded before this extension */
-void *pdo_duckdb_thread_lock_new(void);          /* new busy-flag lock, or NULL when Swoole unavailable */
-void pdo_duckdb_thread_lock_free(void *lock); /* release a lock from pdo_duckdb_thread_lock_new() */
 /* DuckDB calls serialized through `lock` via Swoole's async thread pool. */
 duckdb_state pdo_duckdb_swoole_get_or_create_from_cache(void *lock, duckdb_instance_cache instance_cache, const char *path, duckdb_database *out_database, duckdb_config config, char **out_error);
 duckdb_state pdo_duckdb_swoole_connect(void *lock, duckdb_database database, duckdb_connection *out_connection);
@@ -97,6 +98,24 @@ duckdb_state pdo_duckdb_swoole_execute_prepared_streaming(void *lock, duckdb_con
 duckdb_state pdo_duckdb_swoole_query(void *lock, duckdb_connection connection, const char *query, duckdb_result *out_result);
 duckdb_data_chunk pdo_duckdb_swoole_fetch_chunk(void *lock, duckdb_connection connection, duckdb_result result);
 duckdb_data_chunk pdo_duckdb_swoole_result_get_chunk(void *lock, duckdb_connection connection, duckdb_result result, idx_t chunk_index);
+
+/* Return the active fiber from C code so C++ files avoid referencing EG()
+ * directly (which would import _tsrm_ls_cache with C++ linkage on ZTS). */
+void *pdo_duckdb_fiber_active(void);
+
+/* Plain-PHP Fiber offload (no Swoole/async extension required).
+ * DuckDB blocking calls are run on a short-lived worker thread while the
+ * current fiber is suspended with zend_fiber_suspend(). Resuming the fiber
+ * waits for the job to complete and returns the result. Implemented in
+ * duckdb_fiber.cpp. */
+void *pdo_duckdb_thread_lock_new(void);
+void pdo_duckdb_thread_lock_free(void *lock);
+duckdb_state pdo_duckdb_fiber_prepare(void *lock, duckdb_connection connection, const char *query, duckdb_prepared_statement *out_statement);
+duckdb_state pdo_duckdb_fiber_execute_prepared(void *lock, duckdb_connection connection, duckdb_prepared_statement statement, duckdb_result *out_result);
+duckdb_state pdo_duckdb_fiber_execute_prepared_streaming(void *lock, duckdb_connection connection, duckdb_prepared_statement statement, duckdb_result *out_result);
+duckdb_state pdo_duckdb_fiber_query(void *lock, duckdb_connection connection, const char *query, duckdb_result *out_result);
+duckdb_data_chunk pdo_duckdb_fiber_fetch_chunk(void *lock, duckdb_connection connection, duckdb_result result);
+duckdb_data_chunk pdo_duckdb_fiber_result_get_chunk(void *lock, duckdb_connection connection, duckdb_result result, idx_t chunk_index);
 #ifdef __cplusplus
 }
 #endif
