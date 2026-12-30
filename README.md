@@ -31,9 +31,9 @@ DuckDB 2.0 brings many new features:
 JSON mutation functions, variant functions, nearest joins, group by UNNEST, triggers, $variable shorthand, async IO,
 explain (sql), connect/disconnect, deferred constraints and many more
 
-For a complete list, see [What's New in the Docs for 2.0](https://duckdb.org/docs/preview/whats_new_in_the_docs).
+For a complete list, see [What's New in the Docs for 2.0](https://duckdb.org/docs/2.0/whats_new_in_the_docs).
 
-More information about [migrating to DuckDB 2.0](https://duckdb.org/docs/preview/operations_manual/migration).
+More information about [migrating to DuckDB 2.0](https://duckdb.org/docs/2.0/operations_manual/migration).
 
 2.x backward compatibility settings:
 
@@ -659,12 +659,6 @@ $client = new PDO('duckdb::memory:', null, null, [
 
 For more information about the Quack Remote Protocol, see the [documentation](https://duckdb.org/docs/current/quack/overview).
 
-## More about DuckDB SQL
-
-- [Ducks in a Column (Advanced DuckDB SQL)](https://duckdb.org/2026/11/10/ducks-in-a-column)
-
-- [DuckDB Friendly SQL](https://duckdb.org/docs/current/sql/dialect/friendly_sql)
-
 ## Community extensions
 
 open_prompt integrates LLMs into your SQL queries:
@@ -993,7 +987,7 @@ docker run --rm pdo_duckdb_trueasync2 php -m
 docker run --rm -v $(pwd):/app pdo_duckdb_trueasync2 php /app/test_trueasync.php
 ```
 
-## Backup and restore
+## Backup and Restore
 
 Backup as .duckdb file:
 
@@ -1105,6 +1099,8 @@ trivy fs --scanners vuln,secret,misconfig,license --exit-code 1 .
 
 ## DuckDB Resources
 
+- [Ducks in a Column (Advanced DuckDB SQL)](https://duckdb.org/2026/11/10/ducks-in-a-column)
+- [DuckDB Friendly SQL](https://duckdb.org/docs/current/sql/dialect/friendly_sql)
 - [DuckDB documentation](https://duckdb.org/docs/current/)
 - [DuckDB engineering blog](https://duckdb.org/news/)
 - [Awesome DuckDB](https://github.com/davidgasquez/awesome-duckdb)
