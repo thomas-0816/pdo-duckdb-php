@@ -1,7 +1,8 @@
-# docker build --progress=plain -f Dockerfile.asan_swoole_zts -t pdo_duckdb_asan_swoole_zts .
+# docker build -f Dockerfile.asan_swoole_zts -t pdo_duckdb_asan_swoole_zts .
 # docker run --rm -it pdo_duckdb_asan_swoole_zts
 
 FROM ubuntu:24.04
+HEALTHCHECK NONE
 
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
@@ -23,7 +24,7 @@ RUN <<EOF
     set -euxo pipefail
     apt-get -y update
     apt-get -y --no-install-recommends install git apt-transport-https curl ca-certificates llvm clang re2c bison autoconf unzip build-essential tzdata \
-        libclang-rt-dev pkg-config libssl-dev libcurl4-openssl-dev libzstd-dev libc-ares-dev zlib1g-dev
+        libclang-rt-dev pkg-config libssl-dev libcurl4-openssl-dev zlib1g-dev
     ln -sf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
 EOF
 
@@ -46,10 +47,10 @@ RUN <<EOF
     set -euxo pipefail
     export LD_LIBRARY_PATH=$(clang -print-resource-dir)/lib/linux
     export PATH="/tmp/php-asan/bin:$PATH"
-    git clone --depth=1 --branch=6.2 https://github.com/swoole/swoole-src.git
+    git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git
     cd /swoole-src
     phpize
-    ./configure --enable-swoole-curl --enable-cares --enable-zstd --enable-sockets --enable-swoole-thread
+    ./configure --enable-swoole-curl --enable-sockets --enable-swoole-thread
     make -j$(nproc)
     make install
     php -d extension=swoole.so -m | grep swoole
@@ -82,6 +83,6 @@ RUN <<EOF
     export TEST_PHP_ARGS="-d extension=swoole.so -d extension=pdo_duckdb.so"
     export NO_INTERACTION=1
     export REPORT_EXIT_STATUS=1
-    php run-tests.php --show-diff --asan --show-clean -g FAIL,BORK,LEAK,XLEAK
+    php run-tests.php --show-diff --asan --show-clean -j$(nproc) -g PASS,FAIL,XFAIL,BORK,LEAK,XLEAK,SKIP
     php -d extension=swoole.so -d extension=pdo_duckdb.so test_swoole.php
 EOF

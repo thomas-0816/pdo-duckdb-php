@@ -2,6 +2,7 @@
 # docker run --rm -it pdo_duckdb_debian12
 
 FROM debian:bookworm-slim
+HEALTHCHECK NONE
 
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
@@ -15,7 +16,7 @@ RUN <<EOF
     echo "deb https://packages.sury.org/php/ bookworm main" >/etc/apt/sources.list.d/ondrej-php.list
     curl -s https://packages.sury.org/php/apt.gpg >/etc/apt/trusted.gpg.d/php.gpg
     apt-get -y update
-    apt-get -y --no-install-recommends install php8.5-cli
+    apt-get -y --no-install-recommends install php8.6-cli
     curl -fsSL -o /tmp/pie https://github.com/php/pie/releases/latest/download/pie.phar
     php /tmp/pie install --no-build-tools-check -v thomas-0816/pdo-duckdb-php:^1
     php -m | grep duckdb

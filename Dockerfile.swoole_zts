@@ -2,6 +2,7 @@
 # docker run --rm -it pdo_duckdb_swoole_zts
 
 FROM ubuntu:24.04
+HEALTHCHECK NONE
 
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
@@ -19,7 +20,7 @@ RUN <<EOF
         tee -a /etc/apt/sources.list.d/static-php85.list
     apt-get update
     apt-get install -y --no-install-recommends php-zts-cli php-zts-pdo pie-zts php-zts-curl php-zts-devel
-    apt-get install -y --no-install-recommends gcc make autoconf pkg-config libtool g++ git libssl-dev libssl-dev libcurl4-openssl-dev
+    apt-get install -y --no-install-recommends gcc make autoconf pkg-config libtool g++ git libssl-dev libcurl4-openssl-dev
     pie-zts install -v swoole/swoole --enable-swoole-curl --enable-swoole-thread --enable-sockets
     pie-zts install -v thomas-0816/pdo-duckdb-php:^1
     mv /etc/php-zts/conf.d/80-swoole.ini /etc/php-zts/conf.d/30-swoole.ini

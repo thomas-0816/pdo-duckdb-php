@@ -2,6 +2,7 @@
 # docker run --rm -it pdo_duckdb_asan_swoole
 
 FROM ubuntu:24.04
+HEALTHCHECK NONE
 
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
@@ -46,7 +47,7 @@ RUN <<EOF
     set -euxo pipefail
     export LD_LIBRARY_PATH=$(clang -print-resource-dir)/lib/linux
     export PATH="/tmp/php-asan/bin:$PATH"
-    git clone --depth=1 --branch=6.2 https://github.com/swoole/swoole-src.git
+    git clone --depth=1 --branch=v6.3.1 https://github.com/swoole/swoole-src.git
     cd /swoole-src
     phpize
     ./configure --enable-swoole-curl --enable-cares --enable-zstd --enable-sockets
@@ -82,6 +83,6 @@ RUN <<EOF
     export TEST_PHP_ARGS="-d extension=swoole.so -d extension=pdo_duckdb.so"
     export NO_INTERACTION=1
     export REPORT_EXIT_STATUS=1
-    php run-tests.php --show-diff --asan --show-clean -g FAIL,BORK,LEAK,XLEAK
+    php run-tests.php --show-diff --asan --show-clean -j$(nproc) -g PASS,FAIL,XFAIL,BORK,LEAK,XLEAK,SKIP
     php -d extension=swoole.so -d extension=pdo_duckdb.so test_swoole.php
 EOF

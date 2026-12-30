@@ -2,6 +2,7 @@
 # docker run --rm -it pdo_duckdb_asan
 
 FROM ubuntu:24.04
+HEALTHCHECK NONE
 
 ENV TERM="xterm-256color"
 ENV LC_ALL="C.UTF-8"
@@ -28,7 +29,7 @@ EOF
 
 RUN <<EOF
     set -euxo pipefail
-    git clone --depth=1 --branch=PHP-8.5 https://github.com/php/php-src.git /tmp/php-src
+    git clone --depth=1 --branch=PHP-8.6 https://github.com/php/php-src.git /tmp/php-src
     cd /tmp/php-src
     # -shared-libasan binaries (the configure C-compiler probe, the built
     # php, the extension) need libclang_rt.asan_*.so at runtime; it lives in
@@ -67,5 +68,5 @@ RUN <<EOF
     export TEST_PHP_ARGS="-d extension=pdo_duckdb.so"
     export NO_INTERACTION=1
     export REPORT_EXIT_STATUS=1
-    php run-tests.php --show-diff --asan --show-clean -g FAIL,BORK,LEAK,XLEAK
+    php run-tests.php --show-diff --asan --show-clean -j$(nproc) -g PASS,FAIL,XFAIL,BORK,LEAK,XLEAK,SKIP
 EOF
