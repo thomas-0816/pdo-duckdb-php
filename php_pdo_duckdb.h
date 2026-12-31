@@ -66,7 +66,7 @@ typedef struct _pdo_duckdb_stmt {
 	int                       is_streaming; /* TRUE if result is streaming */
 	idx_t                     next_chunk_index; /* for non‑streaming results, index of next chunk */
 	idx_t                     total_rows;       /* total rows consumed from previous chunks */
-	void                     *thread_lock;      /* per-connection async serialization lock */
+	void *thread_lock;              /* per-connection serialization lock */
 	int                       swoole_loaded;    /* TRUE if Swoole was loaded before this extension */
 } pdo_duckdb_stmt;
 
@@ -98,10 +98,6 @@ duckdb_state pdo_duckdb_swoole_execute_prepared_streaming(void *lock, duckdb_con
 duckdb_state pdo_duckdb_swoole_query(void *lock, duckdb_connection connection, const char *query, duckdb_result *out_result);
 duckdb_data_chunk pdo_duckdb_swoole_fetch_chunk(void *lock, duckdb_connection connection, duckdb_result result);
 duckdb_data_chunk pdo_duckdb_swoole_result_get_chunk(void *lock, duckdb_connection connection, duckdb_result result, idx_t chunk_index);
-
-/* Return the active fiber from C code so C++ files avoid referencing EG()
- * directly (which would import _tsrm_ls_cache with C++ linkage on ZTS). */
-void *pdo_duckdb_fiber_active(void);
 
 /* Plain-PHP Fiber offload (no Swoole/async extension required).
  * DuckDB blocking calls are run on a short-lived worker thread while the
