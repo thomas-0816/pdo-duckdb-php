@@ -968,7 +968,10 @@ Swoole\Coroutine\run(function() {
   for ($i = 0; $i < 8; $i++) {
     $waitGroup->add();
     Swoole\Coroutine::create(function () use ($waitGroup, $sql) {
-      $client = new PDO('duckdb::memory:', null, null, [PDO::DUCKDB_ATTR_INIT_COMMAND => $sql]);
+      $client = new PDO('duckdb::memory:', null, null, [
+        PDO::ATTR_EMULATE_PREPARES => true,
+        PDO::DUCKDB_ATTR_INIT_COMMAND => $sql,
+      ]);
       $client->exec("INSERT INTO table1 VALUES ('foo', 'bar')");
       $waitGroup->done();
     });
