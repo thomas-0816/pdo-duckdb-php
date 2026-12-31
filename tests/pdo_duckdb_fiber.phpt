@@ -140,6 +140,67 @@ foreach ($fibers as $i => $fiber) {
     }
 }
 
+
+$db = new PDO('duckdb::memory:');
+$db->exec('CREATE TABLE t (x INTEGER)');
+
+/* Force-closed while suspended inside PDO::query's prepare offload: the
+ * execute stage still runs synchronously before graceful exit unwinds. */
+$fiber = new Fiber(function () use ($db, &$events) {
+    try {
+        $db->query('INSERT INTO t VALUES (1)');
+        throw new Exception('error');
+    } finally {
+        echo 'Finally', PHP_EOL;
+    }
+});
+$fiber->start();
+unset($fiber);
+var_dump($db->query('SELECT count(*) FROM t')->fetchColumn());
+
+/* Force-closed while suspended inside the execute offload. */
+$fiber = new Fiber(function () use ($db, &$events) {
+    try {
+        $db->query('INSERT INTO t VALUES (2)');
+        throw new Exception('error2');
+    } finally {
+        echo 'Finally2', PHP_EOL;
+    }
+});
+$fiber->start();
+$fiber->resume(); /* finishes prepare, suspends in execute */
+unset($fiber);
+var_dump($db->query('SELECT count(*) FROM t')->fetchColumn());
+
+/* Operations issued while unwinding (in finally) run synchronously. */
+$fiber = new Fiber(function () use ($db, &$events) {
+    try {
+        $db->exec('SELECT sleep_ms(100)');
+        throw new Exception('error3');
+    } finally {
+        $db->exec('INSERT INTO t VALUES (3)');
+        echo 'Finally3', PHP_EOL;
+    }
+});
+$fiber->start();
+unset($fiber);
+var_dump($db->query('SELECT count(*) FROM t')->fetchColumn());
+
+/* Exception thrown into a suspended fiber waits for the worker, then unwinds. */
+$fiber = new Fiber(function () use ($db) {
+    try {
+        $db->exec('SELECT sleep_ms(100)');
+        throw new Exception('error4');
+    } catch (Exception $e) {
+        echo get_class($e), ': ', $e->getMessage(), PHP_EOL;
+    } finally {
+        echo 'Finally4', PHP_EOL;
+    }
+});
+$fiber->start();
+$fiber->throw(new Exception('interrupt'));
+var_dump($fiber->isTerminated());
+
 ?>
 --EXPECT--
 bool(true)
@@ -169,4 +230,13 @@ array(3) {
   [2]=>
   int(2)
 }
+bool(true)
+Finally
+int(1)
+Finally2
+int(2)
+Finally3
+int(3)
+Exception: interrupt
+Finally4
 bool(true)
