@@ -23,8 +23,10 @@ namespace {
 template <typename Fn>
 void pdo_duckdb_fiber_run(void *lock, Fn &&fn)
 {
-	zend_fiber *fiber = static_cast<zend_fiber *>(pdo_duckdb_fiber_active());
-	if (fiber != NULL && !zend_fiber_switch_blocked()) {
+	/* Never suspend a fiber that is being destroyed or already has an
+	 * exception pending; fall through to the synchronous path instead. */
+	zend_fiber *fiber = EG(active_fiber);
+	if (fiber != NULL && !(fiber->flags & ZEND_FIBER_FLAG_DESTROYED) && EG(exception) == NULL && !zend_fiber_switch_blocked()) {
 		struct {
 			std::mutex mutex;
 			std::condition_variable cv;
