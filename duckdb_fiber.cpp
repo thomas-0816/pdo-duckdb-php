@@ -7,10 +7,12 @@
  * or extension (Swoole/trueasync) is required.
  */
 
+extern "C" {
 #include "php.h"
 #include "Zend/zend_fibers.h"
 #include "Zend/zend_interfaces.h"
 #include "php_pdo_duckdb.h"
+}
 #include <condition_variable>
 #include <mutex>
 #include <new>
