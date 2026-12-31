@@ -9,7 +9,7 @@ ENV TZ="Europe/Berlin"
 RUN <<EOF
     set -euxo pipefail
     microdnf module enable -y php:8.3
-    microdnf install -y --nodocs libstdc++ php-cli php-pdo php-devel git
+    microdnf install -y --nodocs libstdc++ php-cli php-pdo php-devel git unzip
     microdnf reinstall -y --nodocs tzdata
     microdnf clean all
     ln -snf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
